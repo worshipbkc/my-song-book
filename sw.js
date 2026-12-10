@@ -1,4 +1,12 @@
-const CACHE_NAME = 'worship-app-v16'; // ដូរទៅ v13
+const CACHE_NAME = 'worship-app-v31';
+
+const PRECACHE_ASSETS = [
+  './index.html',
+  './style.css',
+  './app.js',
+  './assets/christmas-background-phone.png',
+  './assets/christmas-background-desktop.png'
+];
 
 const ASSETS_TO_CACHE = [
   './',
@@ -15,6 +23,24 @@ const ASSETS_TO_CACHE = [
   'https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap'
 ];
 
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
+function matchCachedRequest(request) {
+  return caches.open(CACHE_NAME)
+    .then((cache) => cache.match(request, { ignoreSearch: true }))
+    .then((cachedResponse) => cachedResponse || caches.match(request, { ignoreSearch: true }));
+}
+
 // Fetch Event - ចែកចេញជា ២ យុទ្ធសាស្ត្រ (សម្រាប់រូបភាព និង សម្រាប់កូដ)
 self.addEventListener('fetch', (event) => {
   // មិនធ្វើ Cache លើ Request របស់ Firebase ឡើយ
@@ -26,7 +52,7 @@ self.addEventListener('fetch', (event) => {
   // ១. យុទ្ធសាស្ត្រ "Cache-First" សម្រាប់រូបភាព (សន្សំសំចៃអ៊ីនធឺណិត)
   if (event.request.destination === 'image' || event.request.url.includes('res.cloudinary.com')) {
     event.respondWith(
-      caches.match(event.request).then((cachedResponse) => {
+      matchCachedRequest(event.request).then((cachedResponse) => {
         // បើមានរូបភាពក្នុង Cache ស្រាប់ (ដែលបាន Download ទុក) គឺយកមកបង្ហាញភ្លាមៗ
         if (cachedResponse) {
           return cachedResponse;
@@ -53,7 +79,7 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(() => {
         // បើដាច់អ៊ីនធឺណិត (Offline) ទើបយកកូដពី Cache មកបង្ហាញ
-        return caches.match(event.request);
+        return matchCachedRequest(event.request);
       })
   );
 });

@@ -4,6 +4,8 @@
 let currentPlayQueue = [];
 let currentQueueIndex = -1;
 let currentAudioType = 'html5'; 
+let sleepTimerTimeout = null;
+let sleepTimerMinutes = 0;
 
 let ytPlayer;
 let isYoutubeReady = false;
@@ -119,15 +121,22 @@ function recordCurrentSongInRecentHistory(songId) {
 }
 
 // ... កូដ function playFloatingAudio ...
-function playFloatingAudio(songId, event) {
+function playFloatingAudio(songId, event, preserveQueue = false) {
     if (event) event.stopPropagation();
     
-    const filteredQueueHasSong = currentFilteredSongs.some(song => song.id === songId);
-    currentPlayQueue = filteredQueueHasSong ? currentFilteredSongs : songsList;
-    currentQueueIndex = currentPlayQueue.findIndex(s => s.id === songId);
+    if (!preserveQueue) {
+        const filteredQueueHasSong = currentFilteredSongs.some(song => song.id === songId);
+        currentPlayQueue = [...(filteredQueueHasSong ? currentFilteredSongs : songsList)];
+        currentQueueIndex = currentPlayQueue.findIndex(s => s.id === songId);
+    } else {
+        currentQueueIndex = currentPlayQueue.findIndex(s => s.id === songId);
+    }
     
     if (currentQueueIndex === -1) return;
     const song = currentPlayQueue[currentQueueIndex];
+    updateUpNextCount();
+    const upNextOverlay = document.getElementById('upNextOverlay');
+    if (upNextOverlay && upNextOverlay.classList.contains('active')) renderUpNextQueue();
     if (!song.mediaUrl) {
         showToast('បទចម្រៀងនេះមិនទាន់មានតំណសំឡេងទេ', 'warning');
         return;
@@ -248,7 +257,7 @@ function playNextSong(event) {
     else if (window.event) window.event.stopPropagation();
     
     if (currentQueueIndex >= 0 && currentQueueIndex < currentPlayQueue.length - 1) {
-        playFloatingAudio(currentPlayQueue[currentQueueIndex + 1].id, null);
+        playQueueIndex(currentQueueIndex + 1);
     }
 }
 
@@ -257,8 +266,186 @@ function playPrevSong(event) {
     else if (window.event) window.event.stopPropagation();
     
     if (currentQueueIndex > 0) {
-        playFloatingAudio(currentPlayQueue[currentQueueIndex - 1].id, null);
+        playQueueIndex(currentQueueIndex - 1);
     }
+}
+
+function playQueueIndex(index) {
+    const song = currentPlayQueue[index];
+    if (!song) return;
+    playFloatingAudio(song.id, null, true);
+}
+
+function openUpNextQueue() {
+    renderUpNextQueue();
+    const overlay = document.getElementById('upNextOverlay');
+    if (overlay) {
+        overlay.classList.add('active');
+        overlay.setAttribute('aria-hidden', 'false');
+    }
+}
+
+function closeUpNextQueue() {
+    const overlay = document.getElementById('upNextOverlay');
+    if (overlay) {
+        overlay.classList.remove('active');
+        overlay.setAttribute('aria-hidden', 'true');
+    }
+}
+
+function renderUpNextQueue() {
+    const currentContainer = document.getElementById('upNextCurrent');
+    const list = document.getElementById('upNextList');
+    const emptyMessage = document.getElementById('upNextEmpty');
+    if (!currentContainer || !list || !emptyMessage) return;
+
+    updateUpNextCount();
+    currentContainer.replaceChildren();
+    list.replaceChildren();
+
+    const currentSong = currentPlayQueue[currentQueueIndex];
+    if (currentSong) {
+        const label = document.createElement('span');
+        label.className = 'up-next-current-label';
+        label.textContent = 'កំពុងចាក់';
+        const title = document.createElement('strong');
+        title.textContent = currentSong.title || 'មិនស្គាល់ចំណងជើង';
+        const artist = document.createElement('span');
+        artist.textContent = currentSong.artist || 'មិនស្គាល់សិល្បករ';
+        currentContainer.append(label, title, artist);
+    }
+
+    for (let index = currentQueueIndex + 1; index < currentPlayQueue.length; index += 1) {
+        const song = currentPlayQueue[index];
+        const item = document.createElement('li');
+        item.className = 'up-next-item';
+
+        const playButton = document.createElement('button');
+        playButton.type = 'button';
+        playButton.className = 'up-next-song';
+        playButton.setAttribute('aria-label', `ចាក់ ${song.title || 'បទចម្រៀង'}`);
+        playButton.addEventListener('click', () => playQueueIndex(index));
+
+        const title = document.createElement('strong');
+        title.textContent = song.title || 'មិនស្គាល់ចំណងជើង';
+        const artist = document.createElement('span');
+        artist.textContent = song.artist || 'មិនស្គាល់សិល្បករ';
+        playButton.append(title, artist);
+
+        const reorderControls = document.createElement('div');
+        reorderControls.className = 'up-next-reorder';
+
+        const moveUpButton = document.createElement('button');
+        moveUpButton.type = 'button';
+        moveUpButton.title = 'ផ្លាស់ទីឡើងលើ';
+        moveUpButton.setAttribute('aria-label', `ផ្លាស់ទី ${song.title || 'បទចម្រៀង'} ឡើងលើ`);
+        moveUpButton.disabled = index === currentQueueIndex + 1;
+        moveUpButton.innerHTML = '<i class="fa-solid fa-chevron-up"></i>';
+        moveUpButton.addEventListener('click', () => moveQueuedSong(index, -1));
+
+        const moveDownButton = document.createElement('button');
+        moveDownButton.type = 'button';
+        moveDownButton.title = 'ផ្លាស់ទីចុះក្រោម';
+        moveDownButton.setAttribute('aria-label', `ផ្លាស់ទី ${song.title || 'បទចម្រៀង'} ចុះក្រោម`);
+        moveDownButton.disabled = index === currentPlayQueue.length - 1;
+        moveDownButton.innerHTML = '<i class="fa-solid fa-chevron-down"></i>';
+        moveDownButton.addEventListener('click', () => moveQueuedSong(index, 1));
+
+        reorderControls.append(moveUpButton, moveDownButton);
+        item.append(playButton, reorderControls);
+        list.appendChild(item);
+    }
+
+    emptyMessage.hidden = currentQueueIndex >= 0 && currentQueueIndex < currentPlayQueue.length - 1;
+}
+
+function moveQueuedSong(index, direction) {
+    const destination = index + direction;
+    if (index <= currentQueueIndex || destination <= currentQueueIndex || destination >= currentPlayQueue.length) return;
+
+    const song = currentPlayQueue[index];
+    currentPlayQueue[index] = currentPlayQueue[destination];
+    currentPlayQueue[destination] = song;
+    renderUpNextQueue();
+}
+
+function updateUpNextCount() {
+    const count = document.getElementById('upNextCount');
+    if (!count) return;
+    const remaining = Math.max(0, currentPlayQueue.length - currentQueueIndex - 1);
+    count.textContent = String(remaining);
+    count.hidden = remaining === 0;
+}
+
+function toggleSleepTimerMenu(event) {
+    if (event) event.stopPropagation();
+    const menu = document.getElementById('sleepTimerMenu');
+    const button = document.getElementById('sleepTimerButton');
+    if (!menu || !button) return;
+
+    const isOpen = menu.classList.toggle('show');
+    button.setAttribute('aria-expanded', String(isOpen));
+}
+
+function closeSleepTimerMenu() {
+    const menu = document.getElementById('sleepTimerMenu');
+    const button = document.getElementById('sleepTimerButton');
+    if (menu) menu.classList.remove('show');
+    if (button) button.setAttribute('aria-expanded', 'false');
+}
+
+function updateSleepTimerUI() {
+    const button = document.getElementById('sleepTimerButton');
+    const status = document.getElementById('sleepTimerStatus');
+    const cancelButton = document.getElementById('sleepTimerCancelButton');
+    const timerIsActive = sleepTimerTimeout !== null;
+
+    if (button) button.classList.toggle('active', timerIsActive);
+    if (status) {
+        status.hidden = !timerIsActive;
+        status.textContent = timerIsActive ? `បានកំណត់ឲ្យឈប់ក្រោយ ${sleepTimerMinutes} នាទី` : '';
+    }
+    if (cancelButton) cancelButton.hidden = !timerIsActive;
+}
+
+function setSleepTimer(minutes) {
+    if (![15, 30, 60].includes(minutes)) return;
+    if (!currentPlayQueue[currentQueueIndex]) {
+        showToast('សូមចាក់បទចម្រៀងជាមុនសិន', 'warning');
+        closeSleepTimerMenu();
+        return;
+    }
+
+    if (sleepTimerTimeout !== null) window.clearTimeout(sleepTimerTimeout);
+    sleepTimerMinutes = minutes;
+    sleepTimerTimeout = window.setTimeout(() => {
+        sleepTimerTimeout = null;
+        sleepTimerMinutes = 0;
+        if (currentAudioType === 'youtube') {
+            pendingYoutubeVideoId = null;
+            if (isYoutubeReady && ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
+        } else {
+            const audio = document.getElementById('audioElement');
+            if (audio) audio.pause();
+        }
+        updatePlayButtons('<i class="fa-solid fa-play"></i>');
+        updateSleepTimerUI();
+        showToast('ដល់ម៉ោងកំណត់ បទចម្រៀងត្រូវបានផ្អាកហើយ', 'info');
+    }, minutes * 60 * 1000);
+
+    updateSleepTimerUI();
+    closeSleepTimerMenu();
+    showToast(`ម៉ោងគេងត្រូវបានកំណត់ ${minutes} នាទី`, 'success');
+}
+
+function clearSleepTimer(notify = false) {
+    const timerWasActive = sleepTimerTimeout !== null;
+    if (sleepTimerTimeout !== null) window.clearTimeout(sleepTimerTimeout);
+    sleepTimerTimeout = null;
+    sleepTimerMinutes = 0;
+    updateSleepTimerUI();
+    closeSleepTimerMenu();
+    if (notify && timerWasActive) showToast('បានបិទម៉ោងគេង', 'info');
 }
 
 function openAppleFullScreenPlayer() {
@@ -275,12 +462,15 @@ function closeAppleFullScreenPlayer() {
         player.classList.remove('active');
         player.style.transform = ''; 
     }
+    closeSleepTimerMenu();
+    closeUpNextQueue();
 }
 
 function closeAppleMiniPlayer(event) {
     if (event) event.stopPropagation();
     else if (window.event) window.event.stopPropagation();
     
+    clearSleepTimer();
     pendingYoutubeVideoId = null;
     if (currentAudioType === 'youtube' && isYoutubeReady && ytPlayer.stopVideo) {
         ytPlayer.stopVideo();

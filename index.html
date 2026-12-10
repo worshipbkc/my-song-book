@@ -67,6 +67,9 @@
             </div>
         </div>
         <div class="home-actions-modern">
+            <button class="icon-btn-modern desktop-player-btn" type="button" aria-label="បើកផ្ទាំងចាក់ចម្រៀង" title="បើកផ្ទាំងចាក់ចម្រៀង" onclick="openAppleFullScreenPlayer()">
+                <i class="fa-solid fa-headphones"></i>
+            </button>
             <button class="icon-btn-modern pos-relative" onclick="openModernNotifScreen()">
                 <i class="fa-regular fa-bell"></i>
                 <span class="nav-badge-dot badge-top-right" id="navNotifDot"></span>
@@ -94,14 +97,14 @@
    <!-- Featured Playlist (Banner) -->
     <section class="home-hero-modern">
         <!-- អ្នកអាចប្តូររូបភាព URL នេះបាន -->
-        <div class="home-hero-bg" style="background-image: url('https://images.unsplash.com/photo-1507692049790-de58290a4334?w=800&q=80');"></div>
+        <div class="home-hero-bg"></div>
         <div class="home-hero-overlay-modern"></div>
         <div class="home-hero-content-modern">
-            <span class="hero-tag-modern">ខគម្ពីរប្រចាំថ្ងៃ</span>
+            <span class="hero-tag-modern" id="homeHeroTag">ខគម្ពីរប្រចាំថ្ងៃ</span>
             <h2 class="hero-title-modern">សេចក្តីស្រឡាញ់នៃព្រះ</h2>
             <h3 class="hero-subtitle-modern" id="dailyVerseRef">ទំនុកតម្កើង</h3>
             <p class="hero-desc-modern" id="dailyVerseText">«កំពុងទាញយក...»</p>
-            <button class="hero-play-btn" onclick="switchTab('songs')"><i class="fa-solid fa-music"></i> ស្វែងរកបទចម្រៀង</button>
+            <button class="hero-play-btn" id="homeHeroCta" onclick="browseChristmasSongs()"><i class="fa-solid fa-music"></i> ស្វែងរកបទចម្រៀង</button>
         </div>
     </section>
 
@@ -124,6 +127,15 @@
             <strong>បទចូលចិត្ត</strong><span>បទរបស់ខ្ញុំ</span>
         </button>
     </div>
+
+    <section class="home-section-modern christmas-featured-section" id="christmasFeaturedSection" aria-labelledby="christmasFeaturedTitle">
+        <div class="section-head-modern">
+            <h2 id="christmasFeaturedTitle">🎄 ចម្រៀងបុណ្យណូអែល</h2>
+            <button onclick="browseChristmasSongs()">មើលបទទាំងអស់ <i class="fa-solid fa-chevron-right"></i></button>
+        </div>
+        <p class="christmas-section-description">ជ្រើសរើសបទចម្រៀងសម្រាប់រដូវកាលនេះ</p>
+        <div class="horizontal-scroll-modern" id="christmasSongsList"></div>
+    </section>
 
     <!-- ផ្នែកទី១: Setlist (Trending Now) -->
     <section class="home-section-modern">
@@ -366,6 +378,16 @@
                 <button onclick="handlePlayerAction('lyrics')" title="មើលអត្ថបទ"><i class="fa-solid fa-file-lines"></i></button>
                 <button onclick="handlePlayerAction('share')" title="ចែករំលែក"><i class="fa-solid fa-share-nodes"></i></button>
                 <button onclick="handlePlayerAction('playlist')" title="បញ្ចូលទៅ Playlist"><i class="fa-solid fa-folder-plus"></i></button>
+                <button id="sleepTimerButton" type="button" aria-label="កំណត់ម៉ោងគេង" aria-expanded="false" onclick="toggleSleepTimerMenu(event)"><i class="fa-regular fa-clock"></i></button>
+                <button id="upNextButton" type="button" aria-label="បញ្ជីបទបន្ទាប់" onclick="openUpNextQueue()"><i class="fa-solid fa-list-ol"></i><span id="upNextCount" class="up-next-count" hidden></span></button>
+                <div class="sleep-timer-menu" id="sleepTimerMenu" aria-label="កំណត់ម៉ោងគេង">
+                    <strong>កំណត់ម៉ោងគេង</strong>
+                    <button type="button" onclick="setSleepTimer(15)">១៥ នាទី</button>
+                    <button type="button" onclick="setSleepTimer(30)">៣០ នាទី</button>
+                    <button type="button" onclick="setSleepTimer(60)">៦០ នាទី</button>
+                    <p id="sleepTimerStatus" aria-live="polite" hidden></p>
+                    <button id="sleepTimerCancelButton" type="button" onclick="clearSleepTimer(true)" hidden>បិទម៉ោងកំណត់</button>
+                </div>
             </div>
         </div>
     </div>
@@ -373,7 +395,29 @@
 
 </div>
 
+<div class="up-next-overlay" id="upNextOverlay" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="upNextHeading" onclick="closeUpNextQueue()">
+    <section class="up-next-panel" onclick="event.stopPropagation()">
+        <header class="up-next-header">
+            <div>
+                <h2 id="upNextHeading">បទបន្ទាប់</h2>
+                <p id="upNextSubtitle">រៀបចំលំដាប់បទដែលនឹងចាក់</p>
+            </div>
+            <button type="button" aria-label="បិទបញ្ជី" onclick="closeUpNextQueue()"><i class="fa-solid fa-xmark"></i></button>
+        </header>
+        <div class="up-next-current" id="upNextCurrent"></div>
+        <ol class="up-next-list" id="upNextList"></ol>
+        <p class="up-next-empty" id="upNextEmpty">មិនមានបទបន្ទាប់ទេ</p>
+    </section>
+</div>
+
 <div class="bottom-nav">
+    <div class="desktop-sidebar-brand">
+        <img src="https://lh3.googleusercontent.com/d/12dt7uNglluI-nnVcc2jvslICE0HRoYIm" alt="" class="desktop-sidebar-logo">
+        <div>
+            <strong>ចម្រៀងសរសើរ</strong>
+            <span>ដំកើងព្រះ</span>
+        </div>
+    </div>
     <button class="bottom-nav-item active" id="navHomeBtn" onclick="switchTab('home')"><i class="fa-solid fa-house"></i><span>ទំព័រដើម</span></button>
     <button class="bottom-nav-item" id="navSongsBtn" onclick="switchTab('songs')"><i class="fa-solid fa-layer-group"></i><span>បទចម្រៀង</span></button>
     <button class="bottom-nav-item" id="navAlbumsBtn" onclick="switchTab('albums')"><i class="fa-solid fa-record-vinyl"></i><span>អាល់ប៊ុម</span></button>

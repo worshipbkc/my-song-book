@@ -272,6 +272,8 @@ window.onload = async function() {
     };
 
     applyStoredTheme();
+    applyChristmasSeasonalTheme();
+    scheduleNextSeasonalThemeChange();
     applyStoredViewMode();
     applySettingsToggles(); 
     listenToAuth();
@@ -392,7 +394,10 @@ function setupSingleDropZone(zoneId, imgElemId, containerId, callback) {
 
 function updateTotalSongCount() {
     const countEl = document.getElementById('totalSongCountBadge');
-    if (countEl && songsList) countEl.innerText = `${songsList.length} បទ`;
+    if (countEl && songsList) {
+        const count = currentFilterType === 'CHRISTMAS' ? currentFilteredSongs.length : songsList.length;
+        countEl.innerText = `${count} បទ`;
+    }
 }
 
 function setQuickFilter(type, btnElement) {
@@ -478,7 +483,7 @@ function switchTab(tabName, returnTab = tabName) {
     document.querySelectorAll('.bottom-nav-item').forEach(el => el.classList.remove('active'));
 
     const mainHeader = document.getElementById('mainAppHeader');
-    const isFiltered = (currentFilterType === 'ALBUM' || currentFilterType === 'PLAYLIST' || currentFilterType === 'SETLIST');
+    const isFiltered = (currentFilterType === 'ALBUM' || currentFilterType === 'PLAYLIST' || currentFilterType === 'SETLIST' || currentFilterType === 'CHRISTMAS');
 
     if (tabName !== 'tuner' && typeof isTunerActive !== 'undefined' && isTunerActive) {
         toggleTunerAction(); 
@@ -949,6 +954,7 @@ function checkAndResetMonthlySetlists() {
 function renderHomeView() {
     const continueList = document.getElementById('homeContinueList');
     const setlistList = document.getElementById('homeSetlistList');
+    const christmasList = document.getElementById('christmasSongsList');
     const historyAction = document.getElementById('homeHistoryAction');
     
     if (!songsList || songsList.length === 0) {
@@ -957,8 +963,33 @@ function renderHomeView() {
             : isDataLoaded ? 'មិនទាន់មានបទចម្រៀងទេ' : 'កំពុងទាញយកបទចម្រៀង...';
         if (continueList) continueList.innerHTML = `<div class="home-empty-inline" style="width:100%;">${message}</div>`;
         if (setlistList) setlistList.innerHTML = `<div class="home-empty-inline" style="width:100%;">${songsLoadError ? 'សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិត រួចព្យាយាមម្ដងទៀត' : 'សូមរង់ចាំបន្តិច...'}</div>`;
+        if (christmasList) christmasList.innerHTML = `<div class="home-empty-inline" style="width:100%;">${songsLoadError ? 'សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិត រួចព្យាយាមម្ដងទៀត' : 'កំពុងទាញយកបទចម្រៀង...'}</div>`;
         if (historyAction) historyAction.style.display = 'none';
         return;
+    }
+
+    if (christmasList) {
+        const christmasSongs = songsList.filter(isChristmasSong).slice(0, 6);
+        christmasList.innerHTML = christmasSongs.length
+            ? christmasSongs.map(song => {
+                const coverHtml = song.imageUrl && song.imageUrl.length > 10
+                    ? `<img src="${escapeHtml(song.imageUrl)}" alt="${escapeHtml(song.title || 'បទចម្រៀង')}" loading="lazy">`
+                    : '<div class="fallback-cover"><i class="fa-solid fa-music"></i></div>';
+                return `
+                <div class="modern-square-card" onclick="openFullScreenModal('${song.id}')">
+                    <div class="modern-card-img-wrapper square">
+                        ${coverHtml}
+                        <button class="modern-play-btn" onclick="playFloatingAudio('${song.id}', event)" aria-label="ចាក់ ${escapeHtml(song.title || 'បទចម្រៀង')}"><i class="fa-solid fa-play"></i></button>
+                    </div>
+                    <div class="modern-card-info">
+                        <div class="modern-card-text">
+                            <strong>${escapeHtml(song.title || 'បទចម្រៀង')}</strong>
+                            <span>${escapeHtml(song.artist || 'មិនស្គាល់')}</span>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('')
+            : `<div class="home-empty-inline" style="width:100%;">មិនទាន់រកឃើញបទដែលមានពាក្យ Christmas ឬ ណូអែល ក្នុងចំណងជើង ឬអាល់ប៊ុមទេ។ <button class="home-retry-btn" onclick="switchTab('songs')">មើលបទទាំងអស់</button></div>`;
     }
 
     const history = getRecentHistorySongs(6);
@@ -1041,6 +1072,48 @@ function renderHomeView() {
             </div>`;
         }).join('');
     }
+}
+
+function isChristmasSeason(date = new Date()) {
+    return date.getMonth() === 11;
+}
+
+function isChristmasSong(song) {
+    const searchableText = [song.title, song.artist, song.album]
+        .map(value => String(value || '').toLocaleLowerCase())
+        .join(' ');
+    const keywords = [
+        'christmas',
+        'xmas',
+        'noel',
+        'ណូអែល',
+        'បុណ្យណូអែល',
+        'កំណើតព្រះយេស៊ូវ',
+        'ព្រះយេស៊ូវប្រសូត',
+        'ព្រះគ្រីស្ទប្រសូត'
+    ];
+    return keywords.some(keyword => searchableText.includes(keyword));
+}
+
+function browseChristmasSongs() {
+    if (!isChristmasSeason()) {
+        switchTab('songs');
+        return;
+    }
+
+    const searchInput = document.getElementById('searchInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    if (searchInput) searchInput.value = '';
+    if (clearSearchBtn) clearSearchBtn.style.display = 'none';
+    hideSearchDropdown();
+
+    currentFilterType = 'CHRISTMAS';
+    currentFilterValue = 'CHRISTMAS';
+    switchTab('songs', 'home');
+    document.getElementById('sectionTitleText').innerText = 'ចម្រៀងបុណ្យណូអែល';
+    document.getElementById('currentAlbumSubtitle').innerHTML = '';
+    toggleFilterUI(true);
+    renderSongs();
 }
 
 
@@ -1202,6 +1275,8 @@ function renderSongs() {
     } else if (currentFilterType === 'SETLIST') {
         const pList = globalSetlists[currentFilterValue] || [];
         filtered = pList.map(id => songsList.find(s => s.id === id)).filter(s => s);
+    } else if (currentFilterType === 'CHRISTMAS') {
+        filtered = songsList.filter(isChristmasSong);
     } else if (currentFilterType === 'RECENT') {
         filtered = [...songsList].sort((a, b) => {
             const timeA = a.createdAt ? a.createdAt.seconds : 0;
@@ -1227,6 +1302,7 @@ function renderSongs() {
 
         let matchFilter = true;
         if (currentFilterType === 'ALBUM') matchFilter = song.album === currentFilterValue;
+        else if (currentFilterType === 'CHRISTMAS') matchFilter = isChristmasSong(song);
         
         return matchSearch && matchFilter;
     });
@@ -1276,6 +1352,7 @@ function renderSongs() {
 
 
     renderSongsListOnly();
+    if (songsList.length > 0) updateTotalSongCount();
 }
 
 
@@ -1840,6 +1917,36 @@ function applyStoredTheme() {
     if (localStorage.getItem('theme_mode') === 'dark') { 
         document.body.classList.add('dark-mode'); 
     } 
+}
+
+function applyChristmasSeasonalTheme(date = new Date()) {
+    const isChristmas = isChristmasSeason(date);
+    document.body.classList.toggle('christmas-theme', isChristmas);
+
+    const heroTag = document.getElementById('homeHeroTag');
+    const heroButton = document.getElementById('homeHeroCta');
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+
+    if (heroTag) heroTag.innerText = isChristmas ? 'រដូវកាលបុណ្យណូអែល' : 'ខគម្ពីរប្រចាំថ្ងៃ';
+    if (heroButton) {
+        heroButton.innerHTML = isChristmas
+            ? '<i class="fa-solid fa-music"></i> ស្តាប់ចម្រៀងបុណ្យណូអែល'
+            : '<i class="fa-solid fa-music"></i> ស្វែងរកបទចម្រៀង';
+    }
+    if (themeColor) themeColor.content = isChristmas ? '#14532d' : '#2563eb';
+}
+
+function scheduleNextSeasonalThemeChange() {
+    const now = new Date();
+    const nextChange = now.getMonth() === 11
+        ? new Date(now.getFullYear() + 1, 0, 1)
+        : new Date(now.getFullYear(), 11, 1);
+    const delay = Math.min(nextChange.getTime() - now.getTime(), 2147483647);
+
+    window.setTimeout(() => {
+        applyChristmasSeasonalTheme();
+        scheduleNextSeasonalThemeChange();
+    }, delay);
 }
 
 function toggleViewMode() {
