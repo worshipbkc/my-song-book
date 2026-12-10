@@ -1,11 +1,9 @@
-const CACHE_NAME = 'worship-app-v31';
+const CACHE_NAME = 'worship-app-v32';
 
 const PRECACHE_ASSETS = [
   './index.html',
   './style.css',
-  './app.js',
-  './assets/christmas-background-phone.png',
-  './assets/christmas-background-desktop.png'
+  './app.js'
 ];
 
 const ASSETS_TO_CACHE = [

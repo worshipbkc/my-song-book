@@ -56,7 +56,7 @@ body.christmas-theme::before {
     background-color: #f7f5eb;
     background-image:
         linear-gradient(rgba(255, 253, 245, 0.28), rgba(255, 253, 245, 0.38)),
-        url("./assets/christmas-background-desktop.png"),
+        url("https://lh3.googleusercontent.com/d/1bEbbSaKPbwR6kG5IO_0IKK0aVoKXH5mm"),
         linear-gradient(180deg, #f8f6eb 0%, #f0f3e9 48%, #fbf8ef 100%);
     background-size: auto, cover, auto;
     background-position: center, center top, center;
@@ -67,7 +67,7 @@ body.dark-mode.christmas-theme::before {
     background-color: #f7f5eb;
     background-image:
         linear-gradient(rgba(255, 253, 245, 0.28), rgba(255, 253, 245, 0.38)),
-        url("./assets/christmas-background-desktop.png"),
+        url("https://lh3.googleusercontent.com/d/1bEbbSaKPbwR6kG5IO_0IKK0aVoKXH5mm"),
         linear-gradient(180deg, #f8f6eb 0%, #f0f3e9 48%, #fbf8ef 100%);
 }
 
@@ -79,14 +79,14 @@ body.christmas-theme .main-content {
     body.christmas-theme::before {
         background-image:
             linear-gradient(rgba(255, 253, 245, 0.34), rgba(255, 253, 245, 0.46)),
-            url("./assets/christmas-background-phone.png"),
+            url("https://lh3.googleusercontent.com/d/1TDIZw7MvDNeMLzP_kmNBkZWOLLF-1usr"),
             linear-gradient(180deg, #f8f6eb 0%, #f0f3e9 48%, #fbf8ef 100%);
     }
 
     body.dark-mode.christmas-theme::before {
         background-image:
             linear-gradient(rgba(255, 253, 245, 0.28), rgba(255, 253, 245, 0.38)),
-            url("./assets/christmas-background-phone.png"),
+            url("https://lh3.googleusercontent.com/d/1TDIZw7MvDNeMLzP_kmNBkZWOLLF-1usr"),
             linear-gradient(180deg, #f8f6eb 0%, #f0f3e9 48%, #fbf8ef 100%);
     }
 }
@@ -1693,13 +1693,13 @@ body.dark-mode .home-search-bar-modern { background: #1e293b; border-color: #334
 .christmas-section-description { padding: 0 10px; margin: -2px 0 8px; color: var(--text-muted); font-size: 0.78rem; }
 body.christmas-theme .home-hero-modern { box-shadow: 0 12px 30px rgba(20, 83, 45, 0.22), 0 0 0 1px rgba(212, 166, 74, 0.45); }
 body.christmas-theme .home-hero-bg {
-    background-image: url("./assets/christmas-background-desktop.png");
+    background-image: url("https://lh3.googleusercontent.com/d/1bEbbSaKPbwR6kG5IO_0IKK0aVoKXH5mm");
     filter: brightness(0.9) saturate(1.05);
 }
 body.christmas-theme .home-hero-overlay-modern { background: linear-gradient(105deg, rgba(8, 30, 55, 0.94), rgba(12, 36, 64, 0.78) 48%, rgba(9, 31, 56, 0.08)); }
 @media (max-width: 767px) {
     body.christmas-theme .home-hero-bg {
-        background-image: url("./assets/christmas-background-phone.png");
+        background-image: url("https://lh3.googleusercontent.com/d/1TDIZw7MvDNeMLzP_kmNBkZWOLLF-1usr");
     }
 }
 body.christmas-theme .home-hero-modern::after {
@@ -2904,7 +2904,7 @@ body.dark-mode.christmas-theme .quick-icon-modern {
         background-color: #111114;
         background-image:
             linear-gradient(rgba(12, 12, 16, 0.62), rgba(12, 12, 16, 0.72)),
-            url("./assets/christmas-background-desktop.png"),
+            url("https://lh3.googleusercontent.com/d/1bEbbSaKPbwR6kG5IO_0IKK0aVoKXH5mm"),
             linear-gradient(180deg, #111114 0%, #171719 100%);
         background-size: auto, cover, auto;
         background-position: center, center top, center;

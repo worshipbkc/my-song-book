@@ -1870,6 +1870,8 @@ window.addEventListener('online', () => updateOnlineStatus());
 window.addEventListener('offline', () => updateOnlineStatus());
 
 function updateOnlineStatus() {
+    applyChristmasSeasonalTheme();
+
     const badge = document.getElementById('offlineSyncBadge');
     const dot = document.getElementById('statusDot'); 
     const text = document.getElementById('statusText');
@@ -1920,7 +1922,7 @@ function applyStoredTheme() {
 }
 
 function applyChristmasSeasonalTheme(date = new Date()) {
-    const isChristmas = isChristmasSeason(date);
+    const isChristmas = isChristmasSeason(date) && navigator.onLine;
     document.body.classList.toggle('christmas-theme', isChristmas);
 
     const heroTag = document.getElementById('homeHeroTag');
