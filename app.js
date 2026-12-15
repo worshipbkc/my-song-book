@@ -786,7 +786,7 @@ function listenToAuth() {
         currentUser = user;
         if (user) {
             const adminEmails = ["phallakhum6@gmail.com"];
-            const editorEmails = ["khumphala5@gmail.com"];
+            const editorEmails = ["khumphalla5@gmail.com"];
             
             if (adminEmails.includes(user.email)) {
                 isAdmin = true;
