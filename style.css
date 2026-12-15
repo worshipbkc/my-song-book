@@ -91,6 +91,49 @@ body.christmas-theme .main-content {
     }
 }
 
+body.background-warm,
+body.background-blue,
+body.background-purple {
+    isolation: isolate;
+}
+
+body.background-warm::before,
+body.background-blue::before,
+body.background-purple::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+}
+
+body.background-warm::before {
+    background:
+        linear-gradient(rgba(255, 250, 245, 0.82), rgba(255, 247, 237, 0.9)),
+        radial-gradient(circle at 20% 15%, #fdba74, transparent 42%),
+        radial-gradient(circle at 85% 80%, #fca5a5, transparent 45%);
+}
+
+body.background-blue::before {
+    background:
+        linear-gradient(rgba(239, 246, 255, 0.82), rgba(219, 234, 254, 0.9)),
+        radial-gradient(circle at 20% 15%, #93c5fd, transparent 42%),
+        radial-gradient(circle at 85% 80%, #67e8f9, transparent 45%);
+}
+
+body.background-purple::before {
+    background:
+        linear-gradient(rgba(250, 245, 255, 0.82), rgba(243, 232, 255, 0.9)),
+        radial-gradient(circle at 20% 15%, #c4b5fd, transparent 42%),
+        radial-gradient(circle at 85% 80%, #f0abfc, transparent 45%);
+}
+
+body.background-warm .main-content,
+body.background-blue .main-content,
+body.background-purple .main-content {
+    background-color: transparent;
+}
+
 * { 
     box-sizing: border-box; 
     margin: 0; 
@@ -474,6 +517,17 @@ body.dark-mode .settings-card { box-shadow: 4px 4px 10px rgba(0,0,0,0.3), -4px -
 .settings-item:active { background: var(--bg); }
 .settings-item-left { display: flex; align-items: center; gap: 12px; }
 .settings-item-left i { width: 20px; text-align: center; color: var(--primary); font-size: 1.1rem; }
+.theme-settings-summary { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 0.78rem; }
+.theme-settings-summary i { color: var(--text-muted); font-size: 0.72rem; }
+.theme-settings-modal { max-width: 440px; }
+.theme-settings-title { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 1.15rem; }
+.theme-settings-title i { color: var(--primary); }
+.theme-settings-description { color: var(--text-muted); font-size: 0.82rem; margin-bottom: 18px; }
+.theme-settings-block { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
+.theme-settings-block label { color: var(--text); font-size: 0.82rem; font-weight: 700; }
+.theme-settings-block label i { width: 22px; color: var(--primary); }
+.theme-settings-block .language-select { width: 100%; min-height: 42px; }
+.theme-settings-close { width: 100%; padding: 12px; border: none; border-radius: 10px; background: var(--primary); color: white; font-weight: 700; cursor: pointer; }
 .language-select { min-height: 36px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); color: var(--text); font-size: 0.82rem; font-weight: 700; cursor: pointer; }
 .settings-item.danger .settings-item-left i, .settings-item.danger { color: var(--danger); }
 
@@ -1679,7 +1733,19 @@ body.dark-mode .card-play-btn {
 body.dark-mode .home-search-bar-modern { background: #1e293b; border-color: #334155; }
 
 .home-hero-modern { position: relative; margin: 0 10px 12px; border-radius: 16px; overflow: hidden; min-height: 200px; display: flex; align-items: center; padding: 25px 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); }
-.home-hero-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-position: center; z-index: 1; filter: brightness(0.9); }
+.home-hero-bg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #334155;
+    background-image: url("https://lh3.googleusercontent.com/d/1uC1NBbg4aeUmE9DnSv2DPnxOO6T3DiZe");
+    background-size: cover;
+    background-position: center;
+    z-index: 1;
+    filter: brightness(0.9);
+}
 .home-hero-overlay-modern { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to right, rgba(15,23,42,0.9), rgba(15,23,42,0.3)); z-index: 2; }
 .home-hero-content-modern { position: relative; z-index: 3; color: white; max-width: 75%; }
 .hero-tag-modern { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: #cbd5e1; margin-bottom: 8px; display: block; }

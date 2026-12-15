@@ -295,6 +295,10 @@
                 <div class="settings-item">
                     <div class="settings-item-left"><i class="fa-solid fa-moon"></i> អេក្រង់ងងឹត (Dark Mode)</div><div class="toggle-switch" id="settingThemeToggle" onclick="toggleDarkModeSetting(this)"></div>
                 </div>
+                <button class="settings-item" type="button" onclick="openThemeSettingsModal()">
+                    <div class="settings-item-left"><i class="fa-solid fa-palette"></i> Theme & Design</div>
+                    <div class="theme-settings-summary"><span id="themeSettingsSummary">ស្វ័យប្រវត្តិ</span><i class="fa-solid fa-chevron-right"></i></div>
+                </button>
                 <button class="settings-item" onclick="clearOfflineData()"><div class="settings-item-left"><i class="fa-solid fa-broom"></i> ជម្រះទិន្នន័យ (Clear Cache)</div><i class="fa-solid fa-chevron-right" style="color: var(--border);"></i></button>
             </div>
 
@@ -628,6 +632,46 @@
                 <button type="button" id="batchSaveBtn" onclick="handleBatchSaveSongs()" style="padding: 10px 20px; border-radius: 8px; border: none; font-weight: 600; background: #059669; color: white; font-size:0.9rem;" disabled>បញ្ចូលទាំងអស់</button>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- Modal សម្រាប់ Theme & Design -->
+<div class="modal" id="themeSettingsModal">
+    <div class="modal-content theme-settings-modal">
+        <div class="modal-drag-handle"></div>
+        <h3 class="theme-settings-title"><i class="fa-solid fa-palette"></i> Theme & Design</h3>
+        <p class="theme-settings-description">ជ្រើសរើស Theme, Background និង Banner ដែលអ្នកចូលចិត្ត</p>
+
+        <div class="theme-settings-block">
+            <label for="themePreferenceSelect"><i class="fa-solid fa-palette"></i> Theme</label>
+            <select class="language-select" id="themePreferenceSelect" aria-label="Theme" onchange="setThemePreference(this.value)">
+                <option value="auto">ស្វ័យប្រវត្តិ (រដូវកាល)</option>
+                <option value="light">ពណ៌ស</option>
+                <option value="dark">ពណ៌ខ្មៅ</option>
+                <option value="christmas">បុណ្យណូអែល</option>
+            </select>
+        </div>
+
+        <div class="theme-settings-block">
+            <label for="backgroundPreferenceSelect"><i class="fa-solid fa-fill-drip"></i> Background</label>
+            <select class="language-select" id="backgroundPreferenceSelect" aria-label="Background" onchange="setBackgroundPreference(this.value)">
+                <option value="default">លំនាំដើម</option>
+                <option value="warm">ពណ៌ក្រហមក្តៅ</option>
+                <option value="blue">ពណ៌ខៀវ</option>
+                <option value="purple">ពណ៌ស្វាយ</option>
+            </select>
+        </div>
+
+        <div class="theme-settings-block">
+            <label for="bannerPreferenceSelect"><i class="fa-solid fa-image"></i> Banner</label>
+            <select class="language-select" id="bannerPreferenceSelect" aria-label="Banner" onchange="setBannerPreference(this.value)">
+                <option value="default">តាម Theme</option>
+                <option value="christmas">បុណ្យណូអែល</option>
+                <option value="worship">ថ្វាយបង្គំ</option>
+            </select>
+        </div>
+
+        <button type="button" class="theme-settings-close" onclick="closeModal('themeSettingsModal')">រួចរាល់</button>
     </div>
 </div>
 

@@ -5,7 +5,7 @@ async function uploadToCloudinary(base64Data) {
     const formData = new FormData(); formData.append('file', base64Data); formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET); formData.append('folder', 'worship_songs');
     const res = await fetch(CLOUDINARY_URL, { method: 'POST', body: formData });
     const data = await res.json();
-    if (data.secure_url) return data; else throw new Error(data.error ? data.error.message : 'Upload ទៅ Cloudinary មិនបានសម្រេច');
+    if (data.secure_url) return data.secure_url; else throw new Error(data.error ? data.error.message : 'Upload ទៅ Cloudinary មិនបានសម្រេច');
 }
 
 function processAndCompressFile(file, imgElemId, containerId, callback) {
@@ -25,13 +25,9 @@ function processAndCompressFile(file, imgElemId, containerId, callback) {
     reader.readAsDataURL(file);
 }
 
-function handleFileSelect(e) {
-    processAndCompressFile(e.target.files[0], 'previewImg', 'previewContainer', (b64) => selectedImageBase64 = b64);
-}
+function handleFileSelect(e) { processAndCompressFile(e.target.files[0], 'previewImg', 'previewContainer', (b64) => selectedImageBase64 = b64); }
 function removeSelectedImage(e) { if (e) e.stopPropagation(); selectedImageBase64 = ''; document.getElementById('songImageFile').value = ''; document.getElementById('previewContainer').style.display = 'none'; }
-function handleEditFileSelect(e) {
-    processAndCompressFile(e.target.files[0], 'editPreviewImg', 'editPreviewContainer', (b64) => selectedEditImageBase64 = b64);
-}
+function handleEditFileSelect(e) { processAndCompressFile(e.target.files[0], 'editPreviewImg', 'editPreviewContainer', (b64) => selectedEditImageBase64 = b64); }
 function removeSelectedEditImage(e) { if (e) e.stopPropagation(); selectedEditImageBase64 = ''; document.getElementById('editSongImageFile').value = ''; document.getElementById('editPreviewContainer').style.display = 'none'; }
 
 function handleBatchFilesSelect(e) {
@@ -63,13 +59,8 @@ async function handleBatchSaveSongs() {
         let count = 0; const batch = db.batch();
         for (const item of batchImagesArray) {
             count++; previewInfo.innerText = `Upload (${count}/${batchImagesArray.length})...`;
-            const cloudImage = await uploadToCloudinary(item.base64);
-            batch.set(db.collection("songs").doc(), {
-                album: album, title: item.name, artist: artist, songKey: "", mediaUrl: "",
-                imageUrl: cloudImage.secure_url,
-                cloudinaryPublicId: cloudImage.public_id || '',
-                createdAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
+            const cloudUrl = await uploadToCloudinary(item.base64);
+            batch.set(db.collection("songs").doc(), { album: album, title: item.name, artist: artist, songKey: "", mediaUrl: "", imageUrl: cloudUrl, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
         }
         previewInfo.innerText = 'កំពុងរក្សាទុក...'; await batch.commit();
         document.getElementById('batchImageFiles').value = ''; document.getElementById('batchPreviewInfo').innerText = ''; batchImagesArray = []; closeModal('batchAddModal'); showToast('បញ្ចូលជោគជ័យទាំងអស់', 'success');
@@ -106,18 +97,12 @@ async function handleAddSong(e) {
     
     const saveBtn = document.getElementById('saveBtn'); saveBtn.disabled = true; saveBtn.innerText = 'កំពុងរក្សាទុក...';
     try {
-        let finalImageUrl = directUrl;
-        let cloudinaryPublicId = '';
-        if (selectedImageBase64) {
-            const cloudImage = await uploadToCloudinary(selectedImageBase64);
-            finalImageUrl = cloudImage.secure_url;
-            cloudinaryPublicId = cloudImage.public_id || '';
-        }
+        let finalImageUrl = directUrl; 
+        if (selectedImageBase64) finalImageUrl = await uploadToCloudinary(selectedImageBase64);
         
         await db.collection("songs").add({ 
             album, title, artist, songKey, mediaUrl, 
-            imageUrl: finalImageUrl,
-            cloudinaryPublicId,
+            imageUrl: finalImageUrl, 
             lyrics: lyrics, 
             createdAt: firebase.firestore.FieldValue.serverTimestamp() 
         });
@@ -170,9 +155,7 @@ async function handleUpdateSong(e) {
         const updateData = { album, title, artist, songKey, mediaUrl, lyrics, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
         if (selectedEditImageBase64) { 
             updateBtn.innerText = 'Upload រូបភាពថ្មី...'; 
-            const cloudImage = await uploadToCloudinary(selectedEditImageBase64);
-            updateData.imageUrl = cloudImage.secure_url;
-            updateData.cloudinaryPublicId = cloudImage.public_id || '';
+            updateData.imageUrl = await uploadToCloudinary(selectedEditImageBase64); 
         } else if (directUrl) {
             updateData.imageUrl = directUrl;
         }

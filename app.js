@@ -15,7 +15,7 @@ firebase.firestore().enablePersistence({ synchronizeTabs: true }).catch((err) =>
 const db = firebase.firestore();
 const auth = firebase.auth();
 const CLOUDINARY_URL = "https://api.cloudinary.com/v1_1/jgc1rmgz/image/upload";
-const CLOUDINARY_UPLOAD_PRESET = "my_song_unsigned";
+const CLOUDINARY_UPLOAD_PRESET = "unsigned_preset"; 
 
 auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch((error) => {});
 
@@ -272,6 +272,8 @@ window.onload = async function() {
     };
 
     applyStoredTheme();
+    applyBackgroundPreference();
+    applyBannerPreference();
     applyChristmasSeasonalTheme();
     scheduleNextSeasonalThemeChange();
     applyStoredViewMode();
@@ -785,14 +787,10 @@ function listenToAuth() {
     auth.onAuthStateChanged((user) => {
         currentUser = user;
         if (user) {
-            const adminEmails = ["phallakhum6@gmail.com"];
-            const editorEmails = ["khumphalla5@gmail.com"];
+            const adminEmails = ["phallakhum6@gmail.com"]; 
             
             if (adminEmails.includes(user.email)) {
                 isAdmin = true;
-                isEditor = true;
-            } else if (editorEmails.includes(user.email)) {
-                isAdmin = false;
                 isEditor = true;
             } else {
                 isAdmin = false;
@@ -1906,27 +1904,112 @@ function toggleDarkModeSetting(el) {
 function toggleDarkMode() {
     document.body.classList.toggle('dark-mode'); const isDark = document.body.classList.contains('dark-mode');
     localStorage.setItem('theme_mode', isDark ? 'dark' : 'light');
+    localStorage.setItem('theme_preference', isDark ? 'dark' : 'light');
+    applyStoredTheme();
 }
 
 function applySettingsToggles() {
-    if (localStorage.getItem('theme_mode') === 'dark') {
-        const themeToggle = document.getElementById('settingThemeToggle');
-        if (themeToggle) themeToggle.classList.add('active');
+    const themePreference = getThemePreference();
+    const themeSelect = document.getElementById('themePreferenceSelect');
+    const backgroundSelect = document.getElementById('backgroundPreferenceSelect');
+    const bannerSelect = document.getElementById('bannerPreferenceSelect');
+
+    const themeToggle = document.getElementById('settingThemeToggle');
+    if (themeToggle) themeToggle.classList.toggle('active', themePreference === 'dark');
+    if (themeSelect) themeSelect.value = themePreference;
+    if (backgroundSelect) backgroundSelect.value = getBackgroundPreference();
+    if (bannerSelect) bannerSelect.value = getBannerPreference();
+
+    const themeSummary = document.getElementById('themeSettingsSummary');
+    if (themeSummary) {
+        const themeLabels = {
+            auto: 'ស្វ័យប្រវត្តិ',
+            light: 'ពណ៌ស',
+            dark: 'ពណ៌ខ្មៅ',
+            christmas: 'បុណ្យណូអែល'
+        };
+        themeSummary.textContent = themeLabels[themePreference] || themeLabels.auto;
     }
+
     if (localStorage.getItem('setting_autoscroll') === 'true') {
         const scrollToggle = document.getElementById('settingScrollToggle');
         if (scrollToggle) scrollToggle.classList.add('active');
     }
+
 }
 
-function applyStoredTheme() { 
-    if (localStorage.getItem('theme_mode') === 'dark') { 
-        document.body.classList.add('dark-mode'); 
-    } 
+function openThemeSettingsModal() {
+    applySettingsToggles();
+    openModal('themeSettingsModal');
+}
+
+function getThemePreference() {
+    const preference = localStorage.getItem('theme_preference');
+    if (['auto', 'light', 'dark', 'christmas'].includes(preference)) return preference;
+    return localStorage.getItem('theme_mode') === 'dark' ? 'dark' : 'auto';
+}
+
+function getBackgroundPreference() {
+    const preference = localStorage.getItem('background_preference');
+    return ['default', 'warm', 'blue', 'purple'].includes(preference) ? preference : 'default';
+}
+
+function getBannerPreference() {
+    const preference = localStorage.getItem('banner_preference');
+    return ['default', 'christmas', 'worship'].includes(preference) ? preference : 'default';
+}
+
+function applyStoredTheme() {
+    const preference = getThemePreference();
+    document.body.classList.toggle('dark-mode', preference === 'dark');
+    applyChristmasSeasonalTheme();
+    applySettingsToggles();
+}
+
+function setThemePreference(preference) {
+    if (!['auto', 'light', 'dark', 'christmas'].includes(preference)) return;
+    localStorage.setItem('theme_preference', preference);
+    localStorage.setItem('theme_mode', preference === 'dark' ? 'dark' : 'light');
+    applyStoredTheme();
+}
+
+function applyBackgroundPreference() {
+    const preference = getBackgroundPreference();
+    document.body.classList.remove('background-warm', 'background-blue', 'background-purple');
+    if (preference !== 'default') document.body.classList.add(`background-${preference}`);
+}
+
+function setBackgroundPreference(preference) {
+    if (!['default', 'warm', 'blue', 'purple'].includes(preference)) return;
+    localStorage.setItem('background_preference', preference);
+    applyBackgroundPreference();
+}
+
+function applyBannerPreference() {
+    const heroBackground = document.querySelector('.home-hero-bg');
+    if (!heroBackground) return;
+
+    const preference = getBannerPreference();
+    const bannerUrls = {
+        christmas: 'https://lh3.googleusercontent.com/d/1bEbbSaKPbwR6kG5IO_0IKK0aVoKXH5mm',
+        worship: 'https://lh3.googleusercontent.com/d/1uC1NBbg4aeUmE9DnSv2DPnxOO6T3DiZe'
+    };
+
+    heroBackground.style.backgroundImage = preference === 'default'
+        ? ''
+        : `url("${bannerUrls[preference]}")`;
+}
+
+function setBannerPreference(preference) {
+    if (!['default', 'christmas', 'worship'].includes(preference)) return;
+    localStorage.setItem('banner_preference', preference);
+    applyBannerPreference();
 }
 
 function applyChristmasSeasonalTheme(date = new Date()) {
-    const isChristmas = isChristmasSeason(date) && navigator.onLine;
+    const preference = getThemePreference();
+    const isChristmas = preference === 'christmas'
+        || (preference === 'auto' && isChristmasSeason(date));
     document.body.classList.toggle('christmas-theme', isChristmas);
 
     const heroTag = document.getElementById('homeHeroTag');
