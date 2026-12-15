@@ -27,7 +27,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261215h">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
@@ -70,12 +70,12 @@
             <button class="icon-btn-modern desktop-player-btn" type="button" aria-label="បើកផ្ទាំងចាក់ចម្រៀង" title="បើកផ្ទាំងចាក់ចម្រៀង" onclick="openAppleFullScreenPlayer()">
                 <i class="fa-solid fa-headphones"></i>
             </button>
-            <button class="icon-btn-modern pos-relative" onclick="openModernNotifScreen()">
+            <button class="icon-btn-modern pos-relative" type="button" aria-label="ការជូនដំណឹង" title="ការជូនដំណឹង" onclick="openModernNotifScreen()">
                 <i class="fa-regular fa-bell"></i>
                 <span class="nav-badge-dot badge-top-right" id="navNotifDot"></span>
             </button>
             <div class="pos-relative">
-                <button class="icon-btn-modern" id="homeProfileBtn" onclick="toggleProfilePopup(event)">
+                <button class="icon-btn-modern" id="homeProfileBtn" type="button" aria-label="គណនី និងការកំណត់" title="គណនី និងការកំណត់" onclick="toggleProfilePopup(event)">
                     <i class="fa-regular fa-user"></i>
                 </button>
                 <div id="profilePopup" class="profile-popup"><div id="profilePopupContent"></div></div>
@@ -86,12 +86,18 @@
     <!-- Search Bar សម្រាប់ Home -->
     <div class="home-search-bar-modern pos-relative no-padding">
         <i class="fa-solid fa-magnifying-glass search-icon-left"></i>
-        <input type="text" id="homeSearchInput" class="home-search-input" placeholder="Search songs, artists, or keywords..." oninput="debouncedHomeSearch()" onfocus="handleHomeSearch()" autocomplete="off">
-        <button id="clearHomeSearchBtn" class="clear-search-btn" onclick="clearHomeSearch()">
+        <input type="text" id="homeSearchInput" class="home-search-input" placeholder="Search songs, artists, or keywords..." oninput="debouncedHomeSearch()" onfocus="handleHomeSearch()" onkeydown="handleHomeSearchKey(event)" autocomplete="off" aria-label="ស្វែងរកបទចម្រៀង">
+        <select id="homeSearchScope" class="home-search-scope" aria-label="ប្រភេទស្វែងរក" onchange="setHomeSearchScope(this.value)">
+            <option value="all">ទាំងអស់</option>
+            <option value="songs">បទ</option>
+            <option value="artists">អ្នកចម្រៀង</option>
+            <option value="albums">អាល់ប៊ុម</option>
+        </select>
+        <button id="clearHomeSearchBtn" class="clear-search-btn" type="button" aria-label="លុបការស្វែងរក" onclick="clearHomeSearch()">
             <i class="fa-solid fa-circle-xmark"></i>
         </button>
-        <div class="search-dropdown home-search-dropdown-spacing" id="homeSearchDropdown"></div>
     </div>
+    <div class="search-dropdown home-search-dropdown-spacing" id="homeSearchDropdown"></div>
 
 </div>
    <!-- Featured Playlist (Banner) -->
@@ -156,14 +162,15 @@
     </section>
 
     <!-- Daily Worship Bottom Card -->
-                <div class="daily-worship-card-modern" onclick="switchTab('songs')">
-                 <div class="daily-icon-modern"><i class="fa-solid fa-hands-praying"></i></div>
-                    <div class="daily-info-modern">
-                     <strong>ថ្វាយបង្គំប្រចាំថ្ងៃ</strong>
-                    <span>បទចម្រៀងថ្មីសម្រាប់អ្នករាល់ថ្ងៃ</span>
-                    </div>
-                    <button class="daily-btn-modern">ស្វែងរក <i class="fa-solid fa-chevron-right"></i></button>
-                </div>
+    <div class="daily-worship-card-modern" onclick="switchTab('songs')">
+        <div class="daily-icon-modern"><i class="fa-solid fa-hands-praying"></i></div>
+        <div class="daily-info-modern">
+            <strong>ថ្វាយបង្គំប្រចាំថ្ងៃ</strong>
+            <span>បទចម្រៀងថ្មីសម្រាប់អ្នករាល់ថ្ងៃ</span>
+        </div>
+        <button class="daily-btn-modern">ស្វែងរក <i class="fa-solid fa-chevron-right"></i></button>
+    </div>
+
             </div>
 
 
@@ -176,16 +183,14 @@
 
         <div id="songsNormalHeader" style="display: flex; justify-content: space-between; align-items: center;">
             <div class="section-title-wrapper" style="margin: 0; flex: 1; min-width: 0;">
-                <button id="backButton" onclick="goBackToMain()" style="display: none; background: transparent; border: none; font-size: 1.2rem; color: var(--text); cursor: pointer; padding-right: 12px;"><i class="fa-solid fa-arrow-left"></i></button>
+                <button id="backButton" type="button" aria-label="ថយក្រោយ" onclick="goBackToMain()" style="display: none; background: transparent; border: none; font-size: 1.2rem; color: var(--text); cursor: pointer; padding-right: 12px;"><i class="fa-solid fa-arrow-left"></i></button>
                 <h2 class="section-title"><span class="icon-circle"><i class="fa-solid fa-headphones-simple"></i></span> <span id="sectionTitleText" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">បទចម្រៀងទាំងអស់</span><span id="totalSongCountBadge" class="song-count-badge">...</span></h2>
             </div>
             
             <!-- ២. លុប margin-right: 8px; ចេញពីកន្លែង Icon កែវពង្រីក ដើម្បីឲ្យវាស្មើគែមខាងស្តាំ -->
             <div style="display: flex; gap: 15px; align-items: center; flex-shrink: 0;">
-                <button id="searchSongBtn" onclick="toggleSongsSearchMode(true)" style="background: transparent; border: none; color: var(--text); font-size: 1.2rem; cursor: pointer;"><i class="fa-solid fa-magnifying-glass"></i></button>
-
-                
-                <button id="viewToggleBtn" onclick="toggleViewMode()" style="background: transparent; border: none; color: var(--text); font-size: 1.2rem; cursor: pointer;"><i class="fa-solid fa-list"></i></button>
+                <button id="searchSongBtn" type="button" aria-label="ស្វែងរកបទចម្រៀង" onclick="toggleSongsSearchMode(true)" style="background: transparent; border: none; color: var(--text); font-size: 1.2rem; cursor: pointer;"><i class="fa-solid fa-magnifying-glass"></i></button>
+                <button id="viewToggleBtn" type="button" aria-label="ប្តូររបៀបបង្ហាញ" onclick="toggleViewMode()" style="background: transparent; border: none; color: var(--text); font-size: 1.2rem; cursor: pointer;"><i class="fa-solid fa-list"></i></button>
                 <button id="sharePlaylistBtn" class="btn-share-custom" style="display: none; padding: 4px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; cursor: pointer; border-width: 1px; border-style: solid; align-items: center; gap: 4px;" onclick="handleShareCurrentPlaylist()"><i class="fa-solid fa-share-nodes"></i> Share</button>
             </div>
         </div>
@@ -194,19 +199,15 @@
 
 
                 <!-- ទម្រង់ Search -->
-                <div id="songsSearchHeader" style="display: none; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; margin-top: 5px; margin-bottom: 5px; justify-content: center;">
-                    <button onclick="toggleSongsSearchMode(false)" style="background: transparent; border: none; color: var(--text); font-size: 1.2rem; cursor: pointer; padding: 5px 0 5px 5px; flex-shrink: 0;"><i class="fa-solid fa-arrow-left"></i></button>
-                    
-
-                    
+                <div id="songsSearchHeader" class="songs-search-header" style="display: none;">
+                    <button onclick="toggleSongsSearchMode(false)" style="background: transparent; border: none; color: var(--text); font-size: 1.35rem; cursor: pointer; padding: 5px 6px 5px 5px; flex-shrink: 0;"><i class="fa-solid fa-angle-left"></i></button>
                     <!-- កំណត់ max-width: 100% ដើម្បីការពារកុំឱ្យរីកធំហួសអេក្រង់ -->
                     <div class="home-search-bar-modern" style="position: relative; padding: 0; flex: 1; min-width: 0; margin: 0; max-width: 100%; z-index: 101;">
-                        
                         <input type="text" id="searchInput" placeholder="ស្វែងរកបទចម្រៀង..." oninput="debouncedSearchInput()" onfocus="handleSearchInput()" autocomplete="off" style="width: 100%; box-sizing: border-box; padding: 8px 70px 8px 16px; border: none; background: transparent; outline: none; color: var(--text); font-family: 'Kantumruy Pro'; font-size: 0.95rem;">
                         
-                        <button class="clear-btn" id="clearSearchBtn" onclick="clearSearchInput()" title="លុបអក្សរ" style="position: absolute; right: 38px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; font-size: 0.9rem; display: none;"><i class="fa-solid fa-circle-xmark"></i></button>
+                        <button class="clear-btn" id="clearSearchBtn" type="button" aria-label="លុបអក្សរ" onclick="clearSearchInput()" title="លុបអក្សរ" style="position: absolute; right: 38px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; font-size: 0.9rem; display: none;"><i class="fa-solid fa-circle-xmark"></i></button>
                         
-                        <button class="voice-btn" id="voiceSearchBtn" onclick="startVoiceSearch()" title="ស្វែងរកដោយសំឡេង" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--primary); cursor: pointer; padding: 4px; font-size: 1.1rem;"><i class="fa-solid fa-microphone"></i></button>
+                        <button class="voice-btn" id="voiceSearchBtn" type="button" aria-label="ស្វែងរកដោយសំឡេង" onclick="startVoiceSearch()" title="ស្វែងរកដោយសំឡេង" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--primary); cursor: pointer; padding: 4px; font-size: 1.1rem;"><i class="fa-solid fa-microphone"></i></button>
                         
                         <!-- ដាក់ width: 100%, left: 0, right: 0, និង overflow-x: hidden ដើម្បីខ្ទប់កុំឱ្យលៀនចេញ -->
                         <div class="search-dropdown" id="searchDropdown" style="position: absolute; top: 100%; left: 0; right: 0; width: 100%; max-width: 100%; box-sizing: border-box; overflow-x: hidden; overflow-y: auto; max-height: 50vh; z-index: 9999; margin-top: 8px;"></div>
@@ -257,7 +258,7 @@
             </div>
 
             <div class="app-view" id="viewSettings">
-          <div class="profile-container" style="padding: 10px 16px;" id="mainSettingsContainer">
+          <div class="profile-container settings-container" id="mainSettingsContainer">
             <div class="settings-section-title">គណនី (Account)</div>
             <div class="settings-card" id="settingsAccountArea"></div>
 
@@ -273,17 +274,7 @@
                 </div>
             </div>
             
-            <div class="settings-section-title">ទាញយកទិន្នន័យ OFFline</div>
-            <div class="settings-card">
-                <button class="settings-item" id="fetchAllBtn" onclick="fetchAllSongsWithProgress()">
-                <div class="settings-item-left">
-            <i class="fa-solid fa-cloud-arrow-down" id="fetchIcon"></i> ទាញយកទិន្នន័យ (Offline)
-                </div>
-                <span class="settings-badge-count" id="progressPercent" style="background: var(--primary); display: none;">0%</span>
-                </button>
-            </div>
-
-            <div class="settings-section-title">ការកំណត់ទូទៅ (Preferences)</div>
+            <div class="settings-section-title">រូបរាង (Appearance)</div>
             <div class="settings-card">
                 <div class="settings-item">
                     <div class="settings-item-left"><i class="fa-solid fa-language"></i> ភាសា</div>
@@ -299,7 +290,44 @@
                     <div class="settings-item-left"><i class="fa-solid fa-palette"></i> Theme & Design</div>
                     <div class="theme-settings-summary"><span id="themeSettingsSummary">ស្វ័យប្រវត្តិ</span><i class="fa-solid fa-chevron-right"></i></div>
                 </button>
-                <button class="settings-item" onclick="clearOfflineData()"><div class="settings-item-left"><i class="fa-solid fa-broom"></i> ជម្រះទិន្នន័យ (Clear Cache)</div><i class="fa-solid fa-chevron-right" style="color: var(--border);"></i></button>
+            </div>
+
+            <div class="settings-section-title">ការចាក់សំឡេង (Playback)</div>
+            <div class="settings-card">
+                <div class="settings-item">
+                    <div class="settings-item-left"><i class="fa-solid fa-display"></i> រក្សាអេក្រង់បើកពេលចាក់</div>
+                    <div class="toggle-switch" id="settingWakeToggle" role="switch" aria-label="រក្សាអេក្រង់បើក" aria-checked="true" tabindex="0" onclick="toggleKeepScreenAwakeSetting(this)" onkeydown="handleSettingsToggleKey(event, 'wake')"></div>
+                </div>
+                <div class="settings-item">
+                    <div class="settings-item-left"><i class="fa-solid fa-gauge-high"></i> ល្បឿនចាក់លំនាំដើម</div>
+                    <select class="language-select" id="settingPlaybackSpeed" aria-label="ល្បឿនចាក់លំនាំដើម" onchange="setSettingPlaybackSpeed(this.value)">
+                        <option value="0.75">0.75x</option>
+                        <option value="1">1x</option>
+                        <option value="1.25">1.25x</option>
+                        <option value="1.5">1.5x</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="settings-section-title">ទាញយកទិន្នន័យ OFFline</div>
+            <div class="settings-card">
+                <div class="offline-storage-summary" id="offlineStorageSummary" aria-live="polite">
+                    <i class="fa-solid fa-hard-drive"></i>
+                    <div>
+                        <strong id="offlineStorageCount">កំពុងពិនិត្យទិន្នន័យ...</strong>
+                        <span id="offlineStorageDetail">ទិន្នន័យដែលបានរក្សាទុកលើឧបករណ៍</span>
+                    </div>
+                </div>
+                <button class="settings-item" id="fetchAllBtn" onclick="fetchAllSongsWithProgress()">
+                    <div class="settings-item-left">
+                        <i class="fa-solid fa-cloud-arrow-down" id="fetchIcon"></i> ទាញយកទិន្នន័យ (Offline)
+                    </div>
+                    <span class="settings-badge-count" id="progressPercent" style="background: var(--primary); display: none;">0%</span>
+                </button>
+                <button class="settings-item" onclick="clearOfflineData()">
+                    <div class="settings-item-left"><i class="fa-solid fa-broom"></i> ជម្រះទិន្នន័យ (Clear Cache)</div>
+                    <i class="fa-solid fa-chevron-right" style="color: var(--border);"></i>
+                </button>
             </div>
 
             <div class="settings-section-title">បណ្តាញសង្គម (Connect)</div>
@@ -338,15 +366,16 @@
     
     <!-- ចំណែកប៊ូតុងទាំង៣នេះ ពេលចុចគឺវាមិនលោតចេញ Full Screen ទេ (ព្រោះយើងមាន event.stopPropagation() ក្នុង JS) -->
     <div class="mini-controls">
-        <button id="miniPlayPauseBtn" onclick="toggleApplePlayPause(event)"><i class="fa-solid fa-play"></i></button>
-        <button id="miniNextBtn" onclick="playNextSong(event)"><i class="fa-solid fa-forward-step"></i></button>
-        <button onclick="closeAppleMiniPlayer(event)" style="color: var(--text-muted); font-size: 1.1rem; margin-left: 5px;"><i class="fa-solid fa-xmark"></i></button>
+        <button id="miniRepeatButton" type="button" data-repeat-button aria-label="បិទ Repeat" title="Repeat" onclick="cycleRepeatMode(event)"><i class="fa-solid fa-repeat"></i></button>
+        <button id="miniPlayPauseBtn" type="button" aria-label="ចាក់ ឬផ្អាក" onclick="toggleApplePlayPause(event)"><i class="fa-solid fa-play"></i></button>
+        <button id="miniNextBtn" type="button" aria-label="បទបន្ទាប់" onclick="playNextSong(event)"><i class="fa-solid fa-forward-step"></i></button>
+        <button type="button" aria-label="បិទ Mini Player" onclick="closeAppleMiniPlayer(event)" style="color: var(--text-muted); font-size: 1.1rem; margin-left: 5px;"><i class="fa-solid fa-xmark"></i></button>
     </div>
     
 </div>
 
 <div class="apple-full-player" id="appleFullPlayer">
-    <div class="full-player-drag-handle" id="fullPlayerDragHandle" onclick="closeAppleFullScreenPlayer()" style="cursor: pointer;" title="បិទ (Close)"></div>
+    <div class="full-player-drag-handle" id="fullPlayerDragHandle" role="button" tabindex="0" aria-label="បិទផ្ទាំងចាក់" onclick="closeAppleFullScreenPlayer()" onkeydown="if(event.key === 'Enter' || event.key === ' ') closeAppleFullScreenPlayer()" style="cursor: pointer;" title="បិទ (Close)"></div>
     <div class="full-player-content">
         <img src="https://via.placeholder.com/600/2563eb/ffffff?text=Worship" id="fullPlayerCover" class="full-cover" alt="Cover">
         
@@ -367,9 +396,11 @@
             </div>
             
             <div class="full-main-controls">
-                <button onclick="playPrevSong()"><i class="fa-solid fa-backward-step"></i></button>
-                <button id="fullPlayPauseBtn" class="play-btn-large" onclick="toggleApplePlayPause()"><i class="fa-solid fa-play"></i></button>
-                <button onclick="playNextSong()"><i class="fa-solid fa-forward-step"></i></button>
+                <button type="button" aria-label="ថយក្រោយ ១០ វិនាទី" title="ថយក្រោយ ១០ វិនាទី" onclick="skipPlayback(-10)"><i class="fa-solid fa-rotate-left"></i><span class="skip-label">10</span></button>
+                <button type="button" aria-label="បទមុន" onclick="playPrevSong()"><i class="fa-solid fa-backward-step"></i></button>
+                <button id="fullPlayPauseBtn" type="button" aria-label="ចាក់ ឬផ្អាក" class="play-btn-large" onclick="toggleApplePlayPause()"><i class="fa-solid fa-play"></i></button>
+                <button type="button" aria-label="បទបន្ទាប់" onclick="playNextSong()"><i class="fa-solid fa-forward-step"></i></button>
+                <button type="button" aria-label="ទៅមុខ ១០ វិនាទី" title="ទៅមុខ ១០ វិនាទី" onclick="skipPlayback(10)"><i class="fa-solid fa-rotate-right"></i><span class="skip-label">10</span></button>
             </div>
             
             <div class="volume-container">
@@ -379,11 +410,12 @@
             </div>
             
             <div class="bottom-extra-controls">
-                <button onclick="handlePlayerAction('lyrics')" title="មើលអត្ថបទ"><i class="fa-solid fa-file-lines"></i></button>
-                <button onclick="handlePlayerAction('share')" title="ចែករំលែក"><i class="fa-solid fa-share-nodes"></i></button>
-                <button onclick="handlePlayerAction('playlist')" title="បញ្ចូលទៅ Playlist"><i class="fa-solid fa-folder-plus"></i></button>
+                <button type="button" aria-label="មើលអត្ថបទ" title="មើលអត្ថបទ" onclick="handlePlayerAction('lyrics')"><i class="fa-solid fa-file-lines"></i></button>
+                <button type="button" aria-label="ចែករំលែក" title="ចែករំលែក" onclick="handlePlayerAction('share')"><i class="fa-solid fa-share-nodes"></i></button>
+                <button type="button" aria-label="បញ្ចូលទៅ Playlist" title="បញ្ចូលទៅ Playlist" onclick="handlePlayerAction('playlist')"><i class="fa-solid fa-folder-plus"></i></button>
                 <button id="sleepTimerButton" type="button" aria-label="កំណត់ម៉ោងគេង" aria-expanded="false" onclick="toggleSleepTimerMenu(event)"><i class="fa-regular fa-clock"></i></button>
                 <button id="upNextButton" type="button" aria-label="បញ្ជីបទបន្ទាប់" onclick="openUpNextQueue()"><i class="fa-solid fa-list-ol"></i><span id="upNextCount" class="up-next-count" hidden></span></button>
+                <button id="playerMoreButton" type="button" aria-label="មុខងារបន្ថែម" aria-expanded="false" onclick="togglePlayerMoreMenu(event)"><i class="fa-solid fa-ellipsis"></i></button>
                 <div class="sleep-timer-menu" id="sleepTimerMenu" aria-label="កំណត់ម៉ោងគេង">
                     <strong>កំណត់ម៉ោងគេង</strong>
                     <button type="button" onclick="setSleepTimer(15)">១៥ នាទី</button>
@@ -391,6 +423,25 @@
                     <button type="button" onclick="setSleepTimer(60)">៦០ នាទី</button>
                     <p id="sleepTimerStatus" aria-live="polite" hidden></p>
                     <button id="sleepTimerCancelButton" type="button" onclick="clearSleepTimer(true)" hidden>បិទម៉ោងកំណត់</button>
+                </div>
+                <div class="playback-speed-menu" id="playbackSpeedMenu" aria-label="ល្បឿនចាក់">
+                    <strong>ល្បឿនចាក់</strong>
+                    <button type="button" data-speed="0.75" onclick="setPlaybackSpeed(0.75)">0.75x</button>
+                    <button type="button" data-speed="1" onclick="setPlaybackSpeed(1)">1x</button>
+                    <button type="button" data-speed="1.25" onclick="setPlaybackSpeed(1.25)">1.25x</button>
+                    <button type="button" data-speed="1.5" onclick="setPlaybackSpeed(1.5)">1.5x</button>
+                </div>
+                <div class="player-more-menu" id="playerMoreMenu" aria-label="មុខងារបន្ថែម">
+                    <strong>មុខងារបន្ថែម</strong>
+                    <button id="fullRepeatButton" type="button" data-repeat-button aria-label="បិទ Repeat" onclick="cycleRepeatMode(event)">
+                        <i class="fa-solid fa-repeat"></i><span>Repeat</span>
+                    </button>
+                    <button id="playbackSpeedButton" type="button" aria-label="ល្បឿនចាក់" aria-expanded="false" onclick="togglePlaybackSpeedMenu(event)">
+                        <i class="fa-solid fa-gauge-high"></i><span>ល្បឿន <b id="playbackSpeedLabel">1x</b></span>
+                    </button>
+                    <button id="keepScreenAwakeButton" type="button" aria-label="រក្សាអេក្រង់បើក" aria-pressed="true" onclick="toggleKeepScreenAwake(event)">
+                        <i class="fa-solid fa-display"></i><span>រក្សាអេក្រង់បើក</span>
+                    </button>
                 </div>
             </div>
         </div>
@@ -422,14 +473,22 @@
             <span>ដំកើងព្រះ</span>
         </div>
     </div>
-    <button class="bottom-nav-item active" id="navHomeBtn" onclick="switchTab('home')"><i class="fa-solid fa-house"></i><span>ទំព័រដើម</span></button>
-    <button class="bottom-nav-item" id="navSongsBtn" onclick="switchTab('songs')"><i class="fa-solid fa-layer-group"></i><span>បទចម្រៀង</span></button>
-    <button class="bottom-nav-item" id="navAlbumsBtn" onclick="switchTab('albums')"><i class="fa-solid fa-record-vinyl"></i><span>អាល់ប៊ុម</span></button>
-    <!-- ប៊ូតុង Playlist ត្រូវបានលុបចេញពីទីនេះ -->
-    <button class="bottom-nav-item" id="navProfileBtn" onclick="switchTab('settings')"><i class="fa-regular fa-user"></i><span>ការកំណត់</span></button>
+    <button class="bottom-nav-item active" id="navHomeBtn" type="button" aria-label="ទំព័រដើម" onclick="switchTab('home')"><i class="fa-solid fa-house"></i><span>ទំព័រដើម</span></button>
+    <button class="bottom-nav-item" id="navSongsBtn" type="button" aria-label="បទចម្រៀង" onclick="switchTab('songs')"><i class="fa-solid fa-layer-group"></i><span>បទចម្រៀង</span></button>
+    <button class="bottom-nav-item" id="navAlbumsBtn" type="button" aria-label="អាល់ប៊ុម" onclick="switchTab('albums')"><i class="fa-solid fa-record-vinyl"></i><span>អាល់ប៊ុម</span></button>
+    <button class="bottom-nav-item" id="navProfileBtn" type="button" aria-label="ការកំណត់" onclick="switchTab('settings')"><i class="fa-regular fa-user"></i><span>ការកំណត់</span></button>
 </div>
 
-<div class="offline-sync-badge" id="offlineSyncBadge"><span class="status-dot status-online" id="statusDot"></span><span id="statusText">អនឡាញ</span></div>
+<div class="offline-sync-badge" id="offlineSyncBadge" role="status" aria-live="polite">
+    <span class="status-dot status-online" id="statusDot"></span>
+    <span class="status-copy">
+        <span id="statusText">អនឡាញ</span>
+        <small id="statusDetail">ទិន្នន័យត្រូវបានធ្វើបច្ចុប្បន្នភាព</small>
+    </span>
+    <button type="button" id="offlineRetryBtn" class="offline-retry-btn" aria-label="សាកភ្ជាប់ម្តងទៀត" onclick="retryConnection()" hidden>
+        <i class="fa-solid fa-arrow-rotate-right" aria-hidden="true"></i>
+    </button>
+</div>
 <div id="toastContainer" class="toast-container"></div>
 
 <!-- Fullscreen Viewer -->
@@ -508,6 +567,9 @@
 
     <!-- របារបញ្ជាខាងក្រោម (Telegram Style) ដាក់ត្រូវទីតាំង -->
     <div class="fullscreen-bottom-toolbar">
+        <button id="autoScrollToggleBtn" onclick="toggleExpandOrPlay(event)" class="fs-bottom-btn" style="display: none;">
+            <i class="fa-solid fa-arrow-down-long"></i> <span>Auto Scroll</span>
+        </button>
         <button id="toolbarToolsBtn" onclick="toggleMusicTools(event)" class="fs-bottom-btn" style="display: none;">
             <i class="fa-solid fa-sliders"></i> <span>Tools</span>
         </button>
@@ -517,6 +579,12 @@
         <button onclick="handleFullScreenAction('save')" class="fs-bottom-btn">
             <i class="fa-solid fa-download"></i> <span>Save</span>
         </button>
+    </div>
+    <div class="auto-scroll-speed-panel" id="autoScrollSpeedPanel" aria-label="កំណត់ល្បឿន Auto-Scroll">
+        <button type="button" onclick="adjustScrollSpeed(-0.1, event)" aria-label="បន្ថយល្បឿន"><i class="fa-solid fa-minus"></i></button>
+        <span id="scrollSpeedText">1.0x</span>
+        <button type="button" onclick="adjustScrollSpeed(0.1, event)" aria-label="បង្កើនល្បឿន"><i class="fa-solid fa-plus"></i></button>
+        <button type="button" id="scrollTogglePlayBtn" class="scroll-toggle-play" onclick="executePlayPause()" aria-label="ចាប់ផ្តើម Auto-Scroll"><i class="fa-solid fa-play"></i></button>
     </div>
 </div>
 
@@ -806,10 +874,10 @@
 </div>
 <script src="language.js"></script>
 <script src="ui-features.js"></script>
-<script src="player.js"></script>
+<script src="player.js?v=20261215b"></script>
 <script src="tuner.js"></script>
 <script src="admin.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=20261215m"></script>
 
 <div class="app-view" id="viewTuner">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-top: 5px;">

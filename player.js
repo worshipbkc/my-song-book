@@ -6,6 +6,9 @@ let currentQueueIndex = -1;
 let currentAudioType = 'html5'; 
 let sleepTimerTimeout = null;
 let sleepTimerMinutes = 0;
+let repeatMode = 'off';
+let playbackSpeed = Number(localStorage.getItem('player_playback_speed')) || 1;
+let keepScreenAwakeEnabled = localStorage.getItem('keep_screen_awake') !== 'false';
 
 let ytPlayer;
 let isYoutubeReady = false;
@@ -46,6 +49,7 @@ window.onYouTubeIframeAPIReady = function() {
         events: {
             'onReady': () => {
                 isYoutubeReady = true;
+                applyPlaybackSpeed();
                 if (pendingYoutubeVideoId) {
                     const videoId = pendingYoutubeVideoId;
                     pendingYoutubeVideoId = null;
@@ -71,7 +75,7 @@ function onPlayerStateChange(event) {
     if (currentAudioType !== 'youtube') return;
 
     if (event.data == YT.PlayerState.ENDED) {
-        playNextSong();
+        handlePlaybackEnded();
     } else if (event.data == YT.PlayerState.PLAYING) {
         startYtProgress();
         updatePlayButtons('<i class="fa-solid fa-pause"></i>');
@@ -204,9 +208,40 @@ function playFloatingAudio(songId, event, preserveQueue = false) {
         
         if(audio) {
             audio.src = song.mediaUrl;
+            applyPlaybackSpeed();
             playHtmlAudio(audio, song.id);
         }
     }
+    syncScreenWakeLock(htmlContent.includes('fa-pause'));
+}
+
+async function syncScreenWakeLock(isPlaying) {
+    if (isPlaying && keepScreenAwakeEnabled) {
+        await requestWakeLock();
+    } else {
+        releaseWakeLock();
+    }
+}
+
+function updateKeepScreenAwakeUI() {
+    const button = document.getElementById('keepScreenAwakeButton');
+    if (!button) return;
+    button.classList.toggle('active', keepScreenAwakeEnabled);
+    button.setAttribute('aria-pressed', keepScreenAwakeEnabled ? 'true' : 'false');
+    button.setAttribute('aria-label', keepScreenAwakeEnabled ? 'បិទការរក្សាអេក្រង់បើក' : 'បើកការរក្សាអេក្រង់');
+    button.title = keepScreenAwakeEnabled ? 'រក្សាអេក្រង់បើក' : 'អេក្រង់អាចផ្អាក';
+    const label = button.querySelector('span');
+    if (label) label.textContent = keepScreenAwakeEnabled ? 'រក្សាអេក្រង់បើក' : 'អេក្រង់អាចផ្អាក';
+}
+
+function toggleKeepScreenAwake(event) {
+    if (event) event.stopPropagation();
+    keepScreenAwakeEnabled = !keepScreenAwakeEnabled;
+    localStorage.setItem('keep_screen_awake', keepScreenAwakeEnabled ? 'true' : 'false');
+    updateKeepScreenAwakeUI();
+
+    const fullPlayer = document.getElementById('appleFullPlayer');
+    syncScreenWakeLock(Boolean(fullPlayer && fullPlayer.classList.contains('is-playing')));
 }
 // ... កូដ function toggleApplePlayPause ...
 function toggleApplePlayPause(event) {
@@ -256,9 +291,134 @@ function playNextSong(event) {
     if (event) event.stopPropagation();
     else if (window.event) window.event.stopPropagation();
     
-    if (currentQueueIndex >= 0 && currentQueueIndex < currentPlayQueue.length - 1) {
+    if (repeatMode === 'all' && currentQueueIndex === currentPlayQueue.length - 1) {
+        playQueueIndex(0);
+    } else if (currentQueueIndex >= 0 && currentQueueIndex < currentPlayQueue.length - 1) {
         playQueueIndex(currentQueueIndex + 1);
     }
+}
+
+function handlePlaybackEnded() {
+    if (repeatMode === 'one') {
+        if (currentAudioType === 'youtube' && isYoutubeReady && ytPlayer.seekTo) {
+            ytPlayer.seekTo(0, true);
+            ytPlayer.playVideo();
+        } else {
+            const audio = document.getElementById('audioElement');
+            if (audio) {
+                audio.currentTime = 0;
+                audio.play();
+            }
+        }
+        return;
+    }
+    playNextSong();
+}
+
+function cycleRepeatMode(event) {
+    if (event) event.stopPropagation();
+    repeatMode = repeatMode === 'off' ? 'all' : repeatMode === 'all' ? 'one' : 'off';
+    localStorage.setItem('player_repeat_mode', repeatMode);
+    updateRepeatUI();
+}
+
+function updateRepeatUI() {
+    const labels = {
+        off: 'បិទ Repeat',
+        all: 'Repeat ទាំងអស់',
+        one: 'Repeat បទនេះ'
+    };
+    document.querySelectorAll('[data-repeat-button]').forEach(button => {
+        button.classList.toggle('active', repeatMode !== 'off');
+        button.setAttribute('aria-label', labels[repeatMode]);
+        button.title = labels[repeatMode];
+        if (button.id === 'fullRepeatButton') {
+            const repeatText = repeatMode === 'all' ? 'Repeat All' : repeatMode === 'one' ? 'Repeat One' : 'Repeat';
+            button.innerHTML = repeatMode === 'one'
+                ? `<i class="fa-solid fa-repeat"></i><span>${repeatText}</span><small class="repeat-one-label">1</small>`
+                : `<i class="fa-solid fa-repeat"></i><span>${repeatText}</span>`;
+        } else {
+            button.innerHTML = repeatMode === 'one'
+                ? '<i class="fa-solid fa-repeat"></i><small class="repeat-one-label">1</small>'
+                : '<i class="fa-solid fa-repeat"></i>';
+        }
+    });
+}
+
+function skipPlayback(seconds) {
+    if (currentAudioType === 'youtube') {
+        if (isYoutubeReady && ytPlayer.getCurrentTime && ytPlayer.seekTo) {
+            const duration = ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
+            const nextTime = Math.max(0, Math.min(duration || Infinity, ytPlayer.getCurrentTime() + seconds));
+            ytPlayer.seekTo(nextTime, true);
+        }
+        return;
+    }
+
+    const audio = document.getElementById('audioElement');
+    if (!audio || !Number.isFinite(audio.duration)) return;
+    audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + seconds));
+}
+
+function togglePlaybackSpeedMenu(event) {
+    if (event) event.stopPropagation();
+    closeSleepTimerMenu();
+    closePlayerMoreMenu();
+    const menu = document.getElementById('playbackSpeedMenu');
+    const button = document.getElementById('playbackSpeedButton');
+    if (!menu || !button) return;
+    const isOpen = menu.classList.toggle('show');
+    button.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+
+function closePlaybackSpeedMenu() {
+    const menu = document.getElementById('playbackSpeedMenu');
+    const button = document.getElementById('playbackSpeedButton');
+    if (menu) menu.classList.remove('show');
+    if (button) button.setAttribute('aria-expanded', 'false');
+}
+
+function togglePlayerMoreMenu(event) {
+    if (event) event.stopPropagation();
+    closeSleepTimerMenu();
+    closePlaybackSpeedMenu();
+    const menu = document.getElementById('playerMoreMenu');
+    const button = document.getElementById('playerMoreButton');
+    if (!menu || !button) return;
+    const isOpen = menu.classList.toggle('show');
+    button.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+
+function closePlayerMoreMenu() {
+    const menu = document.getElementById('playerMoreMenu');
+    const button = document.getElementById('playerMoreButton');
+    if (menu) menu.classList.remove('show');
+    if (button) button.setAttribute('aria-expanded', 'false');
+}
+
+function applyPlaybackSpeed() {
+    const audio = document.getElementById('audioElement');
+    if (audio) audio.playbackRate = playbackSpeed;
+    if (currentAudioType === 'youtube' && isYoutubeReady && ytPlayer.setPlaybackRate) {
+        ytPlayer.setPlaybackRate(playbackSpeed);
+    }
+}
+
+function setPlaybackSpeed(speed) {
+    if (![0.75, 1, 1.25, 1.5].includes(Number(speed))) return;
+    playbackSpeed = Number(speed);
+    localStorage.setItem('player_playback_speed', String(playbackSpeed));
+    applyPlaybackSpeed();
+    updatePlaybackSpeedUI();
+    closePlaybackSpeedMenu();
+}
+
+function updatePlaybackSpeedUI() {
+    const label = document.getElementById('playbackSpeedLabel');
+    if (label) label.textContent = `${playbackSpeed}x`;
+    document.querySelectorAll('[data-speed]').forEach(button => {
+        button.classList.toggle('active', Number(button.dataset.speed) === playbackSpeed);
+    });
 }
 
 function playPrevSong(event) {
@@ -373,12 +533,14 @@ function updateUpNextCount() {
     const count = document.getElementById('upNextCount');
     if (!count) return;
     const remaining = Math.max(0, currentPlayQueue.length - currentQueueIndex - 1);
-    count.textContent = String(remaining);
+    count.textContent = remaining > 99 ? '99+' : String(remaining);
     count.hidden = remaining === 0;
 }
 
 function toggleSleepTimerMenu(event) {
     if (event) event.stopPropagation();
+    closePlaybackSpeedMenu();
+    closePlayerMoreMenu();
     const menu = document.getElementById('sleepTimerMenu');
     const button = document.getElementById('sleepTimerButton');
     if (!menu || !button) return;
@@ -454,6 +616,7 @@ function openAppleFullScreenPlayer() {
         player.classList.add('active');
         history.pushState({ modal: true }, '', ''); // ចំណាំទុកក្នុងប្រវត្តិ
     }
+    syncScreenWakeLock(Boolean(player && player.classList.contains('is-playing')));
 }
 
 function closeAppleFullScreenPlayer() {
@@ -463,7 +626,10 @@ function closeAppleFullScreenPlayer() {
         player.style.transform = ''; 
     }
     closeSleepTimerMenu();
+    closePlaybackSpeedMenu();
+    closePlayerMoreMenu();
     closeUpNextQueue();
+    releaseWakeLock();
 }
 
 function closeAppleMiniPlayer(event) {
@@ -540,6 +706,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const audio = document.getElementById('audioElement');
     const progressBar = document.getElementById('progressBar');
     const volumeBar = document.getElementById('volumeBar');
+    repeatMode = ['off', 'all', 'one'].includes(localStorage.getItem('player_repeat_mode'))
+        ? localStorage.getItem('player_repeat_mode')
+        : 'off';
+    updateRepeatUI();
+    updatePlaybackSpeedUI();
+    updateKeepScreenAwakeUI();
+    applyPlaybackSpeed();
 
     if(audio) {
         audio.addEventListener('timeupdate', () => {
@@ -565,7 +738,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (currentAudioType === 'html5') updatePlayButtons('<i class="fa-solid fa-play"></i>');
         });
         audio.addEventListener('ended', () => {
-            if (currentAudioType === 'html5') playNextSong(); 
+            if (currentAudioType === 'html5') handlePlaybackEnded();
         });
     }
 
