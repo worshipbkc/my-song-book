@@ -785,10 +785,14 @@ function listenToAuth() {
     auth.onAuthStateChanged((user) => {
         currentUser = user;
         if (user) {
-            const adminEmails = ["phallakhum6@gmail.com"]; 
+            const adminEmails = ["phallakhum6@gmail.com"];
+            const editorEmails = ["khumphala5@gmail.com"];
             
             if (adminEmails.includes(user.email)) {
                 isAdmin = true;
+                isEditor = true;
+            } else if (editorEmails.includes(user.email)) {
+                isAdmin = false;
                 isEditor = true;
             } else {
                 isAdmin = false;
