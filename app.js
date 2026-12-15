@@ -15,7 +15,7 @@ firebase.firestore().enablePersistence({ synchronizeTabs: true }).catch((err) =>
 const db = firebase.firestore();
 const auth = firebase.auth();
 const CLOUDINARY_URL = "https://api.cloudinary.com/v1_1/jgc1rmgz/image/upload";
-const CLOUDINARY_UPLOAD_PRESET = "unsigned_preset"; 
+const CLOUDINARY_UPLOAD_PRESET = "my_song_unsigned";
 
 auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch((error) => {});
 
