@@ -17,7 +17,7 @@ firebase.firestore().enablePersistence({ synchronizeTabs: true }).catch((err) =>
 const db = firebase.firestore();
 const auth = firebase.auth();
 const CLOUDINARY_URL = "https://api.cloudinary.com/v1_1/jgc1rmgz/image/upload";
-const CLOUDINARY_UPLOAD_PRESET = "unsigned_preset"; 
+const CLOUDINARY_UPLOAD_PRESET = "my_song_unsigned";
 const ADMIN_EMAILS = new Set(["phallakhum6@gmail.com"]);
 const EDITOR_EMAILS = new Set([
     "khumphalla5@gmail.com",
