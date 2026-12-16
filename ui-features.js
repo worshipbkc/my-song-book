@@ -1,6 +1,49 @@
 // --- ផ្នែក Share និង Export PDF/Image ---
 let pendingSharePlaylistName = "";
 let currentShareMode = "musician"; 
+let modernNotifViewportListenersAttached = false;
+
+function syncModernNotifViewport() {
+    const screen = document.getElementById('modernNotifScreen');
+    if (!screen || screen.style.display === 'none') return;
+
+    const viewport = window.visualViewport;
+    const viewportHeight = viewport ? viewport.height : window.innerHeight;
+    const viewportTop = viewport ? viewport.offsetTop : 0;
+    const messageInput = document.getElementById('modAdminMsgInput');
+    const screenHeight = window.screen ? window.screen.height : window.innerHeight;
+
+    screen.style.setProperty('--modern-notif-viewport-height', `${viewportHeight}px`);
+    screen.style.setProperty('--modern-notif-viewport-top', `${viewportTop}px`);
+    screen.classList.toggle(
+        'keyboard-open',
+        Boolean(messageInput && document.activeElement === messageInput && viewportHeight < screenHeight * 0.78)
+    );
+}
+
+function setupModernNotifViewport() {
+    if (!modernNotifViewportListenersAttached) {
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', syncModernNotifViewport);
+            window.visualViewport.addEventListener('scroll', syncModernNotifViewport);
+        }
+        window.addEventListener('resize', syncModernNotifViewport);
+
+        const messageInput = document.getElementById('modAdminMsgInput');
+        if (messageInput) {
+            messageInput.addEventListener('focus', () => {
+                syncModernNotifViewport();
+                setTimeout(syncModernNotifViewport, 250);
+                setTimeout(syncModernNotifViewport, 500);
+            });
+            messageInput.addEventListener('blur', () => setTimeout(syncModernNotifViewport, 100));
+        }
+
+        modernNotifViewportListenersAttached = true;
+    }
+
+    syncModernNotifViewport();
+}
 
 function handleShareCurrentPlaylist() {
     if ((currentFilterType === 'PLAYLIST' || currentFilterType === 'SETLIST') && currentFilterValue) {
@@ -644,8 +687,11 @@ function sendAdminMessage() {
 }
 
 function openModernNotifScreen() {
-    document.getElementById('modernNotifScreen').style.display = 'block';
+    const screen = document.getElementById('modernNotifScreen');
+    screen.style.display = 'flex';
     document.body.classList.add('no-scroll');
+    document.body.classList.add('modern-notif-open');
+    setupModernNotifViewport();
     
     const dot = document.getElementById('navNotifDot');
     if(dot) dot.style.display = 'none';
@@ -656,8 +702,15 @@ function openModernNotifScreen() {
 }
 
 function closeModernNotifScreen() {
-    document.getElementById('modernNotifScreen').style.display = 'none';
+    const screen = document.getElementById('modernNotifScreen');
+    const messageInput = document.getElementById('modAdminMsgInput');
+    if (messageInput && document.activeElement === messageInput) messageInput.blur();
+    screen.style.display = 'none';
+    screen.classList.remove('keyboard-open');
+    screen.style.removeProperty('--modern-notif-viewport-height');
+    screen.style.removeProperty('--modern-notif-viewport-top');
     document.body.classList.remove('no-scroll');
+    document.body.classList.remove('modern-notif-open');
 }
 
 function switchModernTab(tabName) {
@@ -665,6 +718,11 @@ function switchModernTab(tabName) {
     const btnSongs = document.getElementById('modTabSongs');
     const contentNews = document.getElementById('modContentNews');
     const contentSongs = document.getElementById('modContentSongs');
+    const messageInput = document.getElementById('modAdminMsgInput');
+
+    if (tabName === 'songs' && messageInput && document.activeElement === messageInput) {
+        messageInput.blur();
+    }
 
     if (tabName === 'news') {
         btnNews.style.background = 'var(--primary)';

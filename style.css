@@ -4152,3 +4152,67 @@ body.songs-compact #viewSongs .song-grid .song-card {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
 }
+
+body.no-scroll.modern-notif-open {
+    touch-action: auto;
+}
+
+.modern-notif-screen {
+    position: fixed;
+    top: var(--modern-notif-viewport-top, 0px);
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    height: var(--modern-notif-viewport-height, 100dvh);
+    z-index: 99999;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg);
+}
+
+.modern-notif-header {
+    flex: 0 0 auto;
+}
+
+.modern-notif-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    max-width: 650px;
+    min-height: 0;
+    margin: 0 auto;
+    padding: 20px 20px calc(12px + env(safe-area-inset-bottom));
+    overflow: hidden;
+}
+
+.modern-notif-tab-content {
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.modern-notif-list {
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+}
+
+.modern-notif-composer {
+    flex: 0 0 auto;
+    margin-top: 12px;
+}
+
+.modern-notif-composer textarea {
+    min-height: 48px;
+    font-size: 16px !important;
+}
+
+.modern-notif-screen.keyboard-open .modern-notif-content {
+    padding-bottom: 8px;
+}

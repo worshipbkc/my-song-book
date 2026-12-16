@@ -823,10 +823,10 @@
     </div>
 </div>
 <!-- ផ្ទាំងការជូនដំណឹង (Modern Music UI) -->
-<div id="modernNotifScreen" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: var(--bg); z-index: 99999; overflow-y: auto;">
+<div id="modernNotifScreen" class="modern-notif-screen" style="display: none;">
     
     <!-- Header ទាន់សម័យ (Glassmorphism) -->
-    <div style="position: sticky; top: 0; background: var(--bg-glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); padding: calc(15px + env(safe-area-inset-top)) 20px 15px; z-index: 10; border-bottom: 1px solid var(--border);">
+    <div class="modern-notif-header" style="background: var(--bg-glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); padding: calc(15px + env(safe-area-inset-top)) 20px 15px; z-index: 10; border-bottom: 1px solid var(--border);">
         <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 18px;">
             <button onclick="closeModernNotifScreen()" style="background: var(--card-bg); border: 1px solid var(--border); color: var(--text); width: 38px; height: 38px; border-radius: 50%; font-size: 1.1rem; cursor: pointer; display: flex; justify-content: center; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.05); transition: 0.2s;">
                 <i class="fa-solid fa-chevron-left"></i>
@@ -849,16 +849,16 @@
     </div>
     
     <!-- ផ្ទៃបង្ហាញទិន្នន័យ (Content Area) -->
-    <div style="padding: 20px; max-width: 650px; margin: 0 auto; min-height: calc(100vh - 140px); display: flex; flex-direction: column;">
+    <div class="modern-notif-content">
         
         <!-- Tab ទី១: ព័ត៌មានថ្មីៗ -->
-        <div id="modContentNews" style="display: flex; flex-direction: column; flex: 1;">
+        <div id="modContentNews" class="modern-notif-tab-content" style="display: flex;">
             
-            <div id="modNewsList" style="flex: 1; display: flex; flex-direction: column; gap: 15px; padding-bottom: 20px;"></div>
+            <div id="modNewsList" class="modern-notif-list" style="display: flex; flex-direction: column; gap: 15px; padding-bottom: 20px;"></div>
 
             <!-- ប្រអប់សរសេរសារ (Admin Only) -->
-            <div class="editor-only" style="position: sticky; bottom: 20px; background: var(--card-bg); padding: 12px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border: 1px solid var(--border); display: flex; gap: 10px; align-items: stretch; margin-top: auto;">
-                <textarea id="modAdminMsgInput" placeholder="សរសេរព័ត៌មានថ្មីៗនៅទីនេះ..." style="flex: 1; padding: 12px 15px; border-radius: 10px; border: none; background: var(--bg); color: var(--text); font-family: 'Kantumruy Pro'; resize: none; margin: 0; outline: none; font-size: 0.95rem;" rows="1"></textarea>
+            <div class="editor-only modern-notif-composer" style="background: var(--card-bg); padding: 12px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border: 1px solid var(--border); display: flex; gap: 10px; align-items: stretch;">
+                <textarea id="modAdminMsgInput" placeholder="សរសេរព័ត៌មានថ្មីៗនៅទីនេះ..." style="flex: 1; padding: 12px 15px; border-radius: 10px; border: none; background: var(--bg); color: var(--text); font-family: 'Kantumruy Pro'; resize: none; margin: 0; outline: none; font-size: 16px;" rows="1"></textarea>
                 <button onclick="sendModernAdminMessage()" style="padding: 0 20px; background: var(--primary); color: white; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s;">
                     <i class="fa-solid fa-paper-plane"></i>
                 </button>
@@ -866,8 +866,8 @@
         </div>
 
         <!-- Tab ទី២: បទចម្រៀងទើបបញ្ចូលថ្មី (២០ បទ) -->
-        <div id="modContentSongs" style="display: none; flex-direction: column; flex: 1;">
-            <div id="modSongsList" style="flex: 1; display: flex; flex-direction: column; gap: 12px; padding-bottom: 20px;"></div>
+        <div id="modContentSongs" class="modern-notif-tab-content" style="display: none;">
+            <div id="modSongsList" class="modern-notif-list" style="display: flex; flex-direction: column; gap: 12px; padding-bottom: 20px;"></div>
         </div>
         
     </div>
