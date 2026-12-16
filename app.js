@@ -404,6 +404,42 @@ function updateTotalSongCount() {
     }
 }
 
+function normalizeFirestoreTimestamp(timestamp) {
+    if (!timestamp) return null;
+    if (Number.isFinite(timestamp.seconds)) {
+        return {
+            seconds: timestamp.seconds,
+            nanoseconds: Number.isFinite(timestamp.nanoseconds) ? timestamp.nanoseconds : 0
+        };
+    }
+
+    const milliseconds = timestamp instanceof Date
+        ? timestamp.getTime()
+        : typeof timestamp.toDate === 'function'
+            ? timestamp.toDate().getTime()
+            : typeof timestamp === 'string'
+                ? Date.parse(timestamp)
+                : Number.isFinite(timestamp)
+                    ? (Math.abs(timestamp) < 100000000000 ? timestamp * 1000 : timestamp)
+                    : NaN;
+    if (!Number.isFinite(milliseconds)) return null;
+
+    const seconds = Math.floor(milliseconds / 1000);
+    return { seconds, nanoseconds: (milliseconds - seconds * 1000) * 1000000 };
+}
+
+function compareSongsByCreatedAtDescending(a, b) {
+    const timestampA = a.createdAt || {};
+    const timestampB = b.createdAt || {};
+    const secondsA = Number.isFinite(timestampA.seconds) ? timestampA.seconds : 0;
+    const secondsB = Number.isFinite(timestampB.seconds) ? timestampB.seconds : 0;
+    if (secondsA !== secondsB) return secondsB - secondsA;
+
+    const nanosecondsA = Number.isFinite(timestampA.nanoseconds) ? timestampA.nanoseconds : 0;
+    const nanosecondsB = Number.isFinite(timestampB.nanoseconds) ? timestampB.nanoseconds : 0;
+    return nanosecondsB - nanosecondsA;
+}
+
 function setQuickFilter(type, btnElement) {
     document.querySelectorAll('.chip-btn').forEach(btn => btn.classList.remove('active'));
     if (btnElement) btnElement.classList.add('active');
@@ -446,19 +482,29 @@ function listenToSongsChanges() {
         snapshot.docChanges().forEach((change) => {
             const doc = change.doc;
             const data = doc.data();
-            const songItem = { id: doc.id, ...data, createdAt: data.createdAt ? { seconds: data.createdAt.seconds } : null, updatedAt: data.updatedAt ? { seconds: data.updatedAt.seconds } : null };
+            const songItem = {
+                id: doc.id,
+                ...data,
+                createdAt: normalizeFirestoreTimestamp(data.createdAt),
+                updatedAt: normalizeFirestoreTimestamp(data.updatedAt)
+            };
 
-            if (change.type === "added" && !songsList.some(s => s.id === doc.id)) { songsList.unshift(songItem); hasNewChanges = true; } 
+            if (change.type === "added") {
+                const idx = songsList.findIndex(s => s.id === doc.id);
+                if (idx === -1) {
+                    songsList.unshift(songItem);
+                    hasNewChanges = true;
+                } else if (compareSongsByCreatedAtDescending(songsList[idx], songItem) !== 0) {
+                    songsList[idx] = songItem;
+                    hasNewChanges = true;
+                }
+            }
             else if (change.type === "modified") { const idx = songsList.findIndex(s => s.id === doc.id); if (idx !== -1) { songsList[idx] = songItem; hasNewChanges = true; } } 
             else if (change.type === "removed") { const idx = songsList.findIndex(s => s.id === doc.id); if (idx !== -1) { songsList.splice(idx, 1); hasNewChanges = true; } }
         });
 
         if (hasNewChanges) {
-            songsList.sort((a, b) => {
-                const timeA = a.createdAt ? a.createdAt.seconds : 0;
-                const timeB = b.createdAt ? b.createdAt.seconds : 0;
-                return timeB - timeA;
-            });
+            songsList.sort(compareSongsByCreatedAtDescending);
             isDataLoaded = true;
             renderSongs();
             updateTotalSongCount();
@@ -466,7 +512,7 @@ function listenToSongsChanges() {
             checkNewSongsNotification();
             const modernNotifScreen = document.getElementById('modernNotifScreen');
             const modernSongsTab = document.getElementById('modContentSongs');
-            if (modernNotifScreen && modernNotifScreen.style.display === 'block' &&
+            if (modernNotifScreen && modernNotifScreen.style.display === 'flex' &&
                 modernSongsTab && modernSongsTab.style.display === 'flex') {
                 renderModernNewSongs();
             }
@@ -680,7 +726,12 @@ async function fetchAllSongsSilently(source = 'default') {
         songsList = [];
         snapshot.forEach((doc) => {
             const data = doc.data();
-            songsList.push({ id: doc.id, ...data, createdAt: data.createdAt ? { seconds: data.createdAt.seconds } : null, updatedAt: data.updatedAt ? { seconds: data.updatedAt.seconds } : null });
+            songsList.push({
+                id: doc.id,
+                ...data,
+                createdAt: normalizeFirestoreTimestamp(data.createdAt),
+                updatedAt: normalizeFirestoreTimestamp(data.updatedAt)
+            });
         });
         songsLoadError = false;
         isDataLoaded = true;
@@ -754,8 +805,8 @@ async function fetchAllSongsWithProgress() {
             const song = { 
                 id: doc.id, 
                 ...data, 
-                createdAt: data.createdAt ? { seconds: data.createdAt.seconds } : null, 
-                updatedAt: data.updatedAt ? { seconds: data.updatedAt.seconds } : null 
+                createdAt: normalizeFirestoreTimestamp(data.createdAt),
+                updatedAt: normalizeFirestoreTimestamp(data.updatedAt)
             };
             songsList.push(song);
 
@@ -1342,9 +1393,7 @@ function renderSongs() {
         filtered = songsList.filter(isChristmasSong);
     } else if (currentFilterType === 'RECENT') {
         filtered = [...songsList].sort((a, b) => {
-            const timeA = a.createdAt ? a.createdAt.seconds : 0;
-            const timeB = b.createdAt ? b.createdAt.seconds : 0;
-            return timeB - timeA;
+            return compareSongsByCreatedAtDescending(a, b);
         });
     } else if (currentFilterType === 'HISTORY') { 
         const historyIds = JSON.parse(localStorage.getItem('recent_history') || '[]');
@@ -3077,7 +3126,7 @@ function handleHomeSearch() {
     const dropdown = document.getElementById('homeSearchDropdown');
     const rawVal = input.value;
     
-    if (rawVal.trim().length > 0) clearBtn.style.display = 'block';
+    if (rawVal.trim().length > 0) clearBtn.style.display = 'flex';
     else clearBtn.style.display = 'none';
 
     const rawTerms = rawVal.split(/\s+/).filter(t => t.length > 0);

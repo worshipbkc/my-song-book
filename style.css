@@ -2323,7 +2323,7 @@ body.dark-mode .home-sticky-wrapper {
 .badge-top-right { top: 5px; right: 5px; }
 
 .search-icon-left { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
-.home-search-input { width: 100%; padding: 12px 116px 12px 40px; border: none; background: transparent; outline: none; color: var(--text); font-size: 0.95rem; }
+.home-search-input { width: 100%; padding: 12px 128px 12px 40px; border: none; background: transparent; outline: none; color: var(--text); font-size: 0.95rem; }
 .home-search-scope {
     position: absolute;
     right: 8px;
@@ -2340,8 +2340,9 @@ body.dark-mode .home-sticky-wrapper {
     font-weight: 700;
     transform: translateY(-50%);
     cursor: pointer;
+    z-index: 1;
 }
-.clear-search-btn { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); display: none; cursor: pointer; padding: 4px; z-index: 2; }
+.clear-search-btn { position: absolute; right: 88px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; display: none; align-items: center; justify-content: center; background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; line-height: 1; z-index: 2; }
 .home-search-dropdown-spacing {
     position: absolute;
     top: calc(100% - 12px);

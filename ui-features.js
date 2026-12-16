@@ -831,20 +831,38 @@ function renderModernNewSongs() {
         .map(song => {
             const timestamp = song.createdAt;
             let createdAt = null;
+            let seconds = null;
+            let nanoseconds = 0;
+
             if (timestamp instanceof Date) {
                 createdAt = timestamp;
+                const milliseconds = timestamp.getTime();
+                seconds = Math.floor(milliseconds / 1000);
+                nanoseconds = (milliseconds - seconds * 1000) * 1000000;
+            } else if (timestamp && Number.isFinite(timestamp.seconds)) {
+                seconds = timestamp.seconds;
+                nanoseconds = Number.isFinite(timestamp.nanoseconds) ? timestamp.nanoseconds : 0;
+                createdAt = new Date(seconds * 1000 + nanoseconds / 1000000);
             } else if (timestamp && typeof timestamp.toDate === 'function') {
                 createdAt = timestamp.toDate();
-            } else if (timestamp && Number.isFinite(timestamp.seconds)) {
-                const milliseconds = timestamp.seconds * 1000 +
-                    (Number.isFinite(timestamp.nanoseconds) ? timestamp.nanoseconds / 1000000 : 0);
-                createdAt = new Date(milliseconds);
+                const milliseconds = createdAt.getTime();
+                seconds = Math.floor(milliseconds / 1000);
+                nanoseconds = (milliseconds - seconds * 1000) * 1000000;
+            } else if (typeof timestamp === 'string') {
+                const milliseconds = Date.parse(timestamp);
+                if (Number.isFinite(milliseconds)) {
+                    seconds = Math.floor(milliseconds / 1000);
+                    nanoseconds = (milliseconds - seconds * 1000) * 1000000;
+                    createdAt = new Date(milliseconds);
+                }
             }
 
-            return createdAt && Number.isFinite(createdAt.getTime()) ? { song, createdAt } : null;
+            return createdAt && Number.isFinite(createdAt.getTime())
+                ? { song, createdAt, seconds, nanoseconds }
+                : null;
         })
         .filter(Boolean)
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .sort((a, b) => b.seconds - a.seconds || b.nanoseconds - a.nanoseconds)
         .slice(0, 20);
 
     if (recentSongs.length === 0) {
