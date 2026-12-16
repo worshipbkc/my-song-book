@@ -469,17 +469,6 @@ body.dark-mode .song-count-badge { box-shadow: 2px 2px 6px rgba(0,0,0,0.4), -2px
     gap: 18px; 
     padding: 0 10px !important; 
 }
-.song-grid.list-view { 
-    display: flex; 
-    flex-direction: column; 
-    gap: 12px; 
-    padding: 0 10px !important; 
-}
-.song-grid.list-view .song-card { flex-direction: row; height: 110px; align-items: center; }
-.song-grid.list-view .song-img-container { width: 110px; height: 100%; min-height: unset; flex-shrink: 0; }
-.song-grid.list-view .song-info { flex: 1; padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; }
-.song-grid.list-view .card-dropdown { bottom: auto; top: 40px; right: 15px; }
-
 .song-card { 
     background: var(--card-bg); 
     backdrop-filter: blur(16px); 
@@ -4091,4 +4080,75 @@ body.dark-mode.christmas-theme .quick-icon-modern {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
     }
+}
+
+body.songs-compact #viewSongs .song-grid {
+    gap: 12px;
+}
+
+body.songs-compact #viewSongs .song-grid {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+}
+
+body.songs-compact #viewSongs .song-info {
+    padding: 8px 10px;
+}
+
+body.songs-compact #viewSongs .song-grid .song-card {
+    border-radius: 16px;
+}
+
+@media (max-width: 767px) {
+    body.songs-compact #viewSongs .song-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        padding: 0 6px !important;
+    }
+
+    body.songs-compact #viewSongs .song-grid .song-img-container {
+        height: 150px;
+        min-height: 150px;
+    }
+
+    body.songs-compact #viewSongs .song-grid .song-img {
+        max-height: 150px;
+    }
+
+    body.songs-compact #viewSongs .song-grid .song-info {
+        padding: 8px;
+    }
+
+    body.songs-compact #viewSongs .song-grid .song-title {
+        font-size: 0.82rem;
+    }
+
+    body.songs-compact #viewSongs .song-grid .song-artist {
+        font-size: 0.68rem;
+    }
+}
+
+.song-compact-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+    font-size: 1.05rem;
+    cursor: pointer;
+}
+
+.song-compact-toggle[aria-pressed="true"] {
+    border-color: var(--primary);
+    background: rgba(37, 99, 235, 0.1);
+    color: var(--primary);
+}
+
+.song-compact-toggle:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
 }

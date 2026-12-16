@@ -56,17 +56,68 @@ function generateLyricsImage(song, mode, playlistName) {
             
             const lines = (song.lyrics || '').split('\n');
             let totalLines = 0;
+            let maxBodyWidth = 0;
             
             lines.forEach(line => {
-                if (line.trim() === '') totalLines += 0.5;
-                else totalLines += 1; 
+                if (line.trim() === '') {
+                    totalLines += 0.5;
+                    return;
+                }
+
+                totalLines += 1;
+                const isHeader = /^(Intro|I\.|II\.|III\.|IV\.|V\.|Pre|R1\.|R2\.|Chorus|Bridge|Instr\.)/i.test(line.trim());
+                const lyricFont = isHeader
+                    ? 'bold 28px "Kantumruy Pro", sans-serif'
+                    : '26px "Kantumruy Pro", sans-serif';
+                const parts = line.split(/(\[.*?\])/g);
+                let lineWidth = 0;
+                let chordRight = 0;
+
+                for (let i = 0; i < parts.length; i++) {
+                    const part = parts[i];
+                    if (part.startsWith('[')) {
+                        if (!hideChords) {
+                            ctx.font = 'bold 24px Arial, sans-serif';
+                            chordRight = Math.max(chordRight, lineWidth + ctx.measureText(part.replace(/[\[\]]/g, '')).width);
+                        }
+                        ctx.font = lyricFont;
+                        lineWidth += ctx.measureText(parts[i + 1] || '\u00a0\u00a0').width;
+                        i++;
+                    } else if (part) {
+                        ctx.font = lyricFont;
+                        lineWidth += ctx.measureText(part).width;
+                    }
+                }
+
+                maxBodyWidth = Math.max(maxBodyWidth, lineWidth, chordRight);
             });
             
-            let linesPerCol = isTwoCol ? Math.ceil(totalLines / 2) + 2 : totalLines;
-            
-            // ការពារករណីបទចម្រៀងវែងពេក យើងបន្តសន្លឹកឱ្យវែងតាមហ្នឹង (PDF នឹងទាញវាឱ្យ Fit អូតូ)
-            let contentHeight = (linesPerCol * 45) + 380; 
-            let height = Math.max(minHeight, contentHeight); 
+            const linesPerCol = isTwoCol
+                ? Math.max(1, Math.ceil(totalLines / 2))
+                : Math.max(1, totalLines);
+            const baseLineHeight = 55;
+            const baseContentHeight = linesPerCol * baseLineHeight;
+            const songTitle = song.title || 'គ្មានចំណងជើង';
+            const printKey = (song.songKey || 'C').split(/[\s,/-]+/)[0].trim();
+            const songMeta = `🎤 ${song.artist || 'មិនស្គាល់'}   |   🎼 Key: ${printKey}`;
+
+            ctx.font = 'bold 36px "Kantumruy Pro", sans-serif';
+            let maxHeaderWidth = ctx.measureText(songTitle).width;
+            ctx.font = '24px "Kantumruy Pro", sans-serif';
+            maxHeaderWidth = Math.max(maxHeaderWidth, ctx.measureText(songMeta).width);
+            if (playlistName) {
+                ctx.font = 'bold 18px "Kantumruy Pro", sans-serif';
+                maxHeaderWidth = Math.max(maxHeaderWidth, ctx.measureText(`📅 Playlist: ${playlistName}  |  App ចម្រៀងសរសើរដំកើងព្រះ`).width);
+            }
+
+            const bodyWidth = isTwoCol ? width / 2 - 100 : width - 120;
+            const verticalScale = (minHeight - 120) / (220 + baseContentHeight);
+            const bodyWidthScale = bodyWidth / Math.max(maxBodyWidth, 1);
+            const headerWidthScale = (width - 120) / Math.max(maxHeaderWidth, 1);
+            const fontScale = Math.min(1.8, verticalScale, bodyWidthScale, headerWidthScale);
+            const lineHeight = baseLineHeight * fontScale;
+            const startY = 220 * fontScale;
+            const height = minHeight;
             
             canvas.width = width;
             canvas.height = height; 
@@ -77,38 +128,35 @@ function generateLyricsImage(song, mode, playlistName) {
             // របារចំណងជើង Playlist ខាងលើ
             if (playlistName) {
                 ctx.fillStyle = isDark ? '#1e293b' : '#f1f5f9';
-                ctx.fillRect(0, 0, canvas.width, 40);
+                ctx.fillRect(0, 0, canvas.width, 40 * fontScale);
                 ctx.fillStyle = metaColor;
-                ctx.font = 'bold 18px "Kantumruy Pro", sans-serif';
+                ctx.font = `bold ${18 * fontScale}px "Kantumruy Pro", sans-serif`;
                 ctx.textAlign = 'center';
-                ctx.fillText(`📅 Playlist: ${playlistName}  |  App ចម្រៀងសរសើរដំកើងព្រះ`, width/2, 26);
+                ctx.fillText(`📅 Playlist: ${playlistName}  |  App ចម្រៀងសរសើរដំកើងព្រះ`, width/2, 26 * fontScale);
                 ctx.textAlign = 'left'; 
             }
             
             // ចំណងជើងបទចម្រៀង
             ctx.fillStyle = titleColor;
-            ctx.font = 'bold 36px "Kantumruy Pro", sans-serif';
-            ctx.fillText(song.title || 'គ្មានចំណងជើង', 60, 100);
+            ctx.font = `bold ${36 * fontScale}px "Kantumruy Pro", sans-serif`;
+            ctx.fillText(songTitle, 60, 100 * fontScale);
             
             // ព័ត៌មានអ្នកចម្រៀង និង Key
             ctx.fillStyle = metaColor;
-            ctx.font = '24px "Kantumruy Pro", sans-serif';
-            let printKey = song.songKey || 'C';
-            printKey = printKey.split(/[\s,/-]+/)[0].trim();
-            ctx.fillText(`🎤 ${song.artist || 'មិនស្គាល់'}   |   🎼 Key: ${printKey}`, 60, 140);
+            ctx.font = `${24 * fontScale}px "Kantumruy Pro", sans-serif`;
+            ctx.fillText(songMeta, 60, 140 * fontScale);
             
             // បន្ទាត់គូសខណ្ឌ
             ctx.strokeStyle = isDark ? '#334155' : '#d4d8e5';
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 2 * fontScale;
             ctx.beginPath();
-            ctx.moveTo(60, 160);
-            ctx.lineTo(width - 60, 160);
+            ctx.moveTo(60, 160 * fontScale);
+            ctx.lineTo(width - 60, 160 * fontScale);
             ctx.stroke();
             
             // ការកំណត់ជួរឈរ (Columns)
             let col1X = 60;
             let col2X = isTwoCol ? (width / 2) + 40 : 650; 
-            let startY = 220;
             let currentY = startY;
             let currentLineCount = 0;
             let isSecondCol = false;
@@ -124,35 +172,45 @@ function generateLyricsImage(song, mode, playlistName) {
                 let currentX = isSecondCol ? col2X : col1X;
                 
                 if (trimmed === '') {
-                    currentY += 25;
+                    currentY += 25 * fontScale;
                     currentLineCount += 0.5;
                 } else {
                     let isHeader = /^(Intro|I\.|II\.|III\.|IV\.|V\.|Pre|R1\.|R2\.|Chorus|Bridge|Instr\.)/i.test(trimmed);
                     const parts = line.split(/(\[.*?\])/g);
-                    
-                    parts.forEach(part => {
+
+                    for (let i = 0; i < parts.length; i++) {
+                        const part = parts[i];
                         if (part.startsWith('[')) {
+                            const rawChord = part.replace(/[\[\]]/g, '');
+                            const currentStep = (typeof currentTransposeStep !== 'undefined') ? currentTransposeStep : 0;
+                            const transposedChord = transposeSingleChord(rawChord, currentStep);
+                            const nextText = parts[i + 1] || '\u00a0\u00a0';
+
                             if (!hideChords) {
-                                let rawChord = part.replace(/[\[\]]/g, '');
-                                
-                                // ថែម ២ បន្ទាត់នេះ ដើម្បីឲ្យវាគណនា Key ដែលបានប្តូរ រួចទើបគូរជារូបភាព
-                                let currentStep = (typeof currentTransposeStep !== 'undefined') ? currentTransposeStep : 0;
-                                let transposedChord = transposeSingleChord(rawChord, currentStep);
-                                
-                                let drawText = `[${transposedChord}]`; // ប្រើ Key ថ្មី
                                 ctx.fillStyle = chordColor;
-                                ctx.font = 'bold 24px Arial, sans-serif';
-                                ctx.fillText(drawText, currentX, currentY);
-                                currentX += ctx.measureText(drawText).width;
+                                ctx.font = `bold ${24 * fontScale}px Arial, sans-serif`;
+                                ctx.fillText(transposedChord, currentX, currentY - 30 * fontScale);
                             }
-                        } else {
+
                             ctx.fillStyle = isHeader ? titleColor : textColor;
-                            ctx.font = isHeader ? 'bold 28px "Kantumruy Pro", sans-serif' : '26px "Kantumruy Pro", sans-serif';
-                            ctx.fillText(part, currentX, currentY);
-                            currentX += ctx.measureText(part).width;
+                            ctx.font = isHeader
+                                ? `bold ${28 * fontScale}px "Kantumruy Pro", sans-serif`
+                                : `${26 * fontScale}px "Kantumruy Pro", sans-serif`;
+                            ctx.fillText(nextText, currentX, currentY);
+                            currentX += ctx.measureText(nextText).width;
+                            i++;
+                        } else {
+                            if (part) {
+                                ctx.fillStyle = isHeader ? titleColor : textColor;
+                                ctx.font = isHeader
+                                    ? `bold ${28 * fontScale}px "Kantumruy Pro", sans-serif`
+                                    : `${26 * fontScale}px "Kantumruy Pro", sans-serif`;
+                                ctx.fillText(part, currentX, currentY);
+                                currentX += ctx.measureText(part).width;
+                            }
                         }
-                    });
-                    currentY += 45;
+                    }
+                    currentY += lineHeight;
                     currentLineCount += 1;
                 }
             });
@@ -711,27 +769,44 @@ function renderModernNewSongs() {
     const container = document.getElementById('modSongsList');
     if(!container) return;
     
-    if(!songsList || songsList.length === 0) {
+    const recentSongs = (Array.isArray(songsList) ? songsList : [])
+        .map(song => {
+            const timestamp = song.createdAt;
+            let createdAt = null;
+            if (timestamp instanceof Date) {
+                createdAt = timestamp;
+            } else if (timestamp && typeof timestamp.toDate === 'function') {
+                createdAt = timestamp.toDate();
+            } else if (timestamp && Number.isFinite(timestamp.seconds)) {
+                const milliseconds = timestamp.seconds * 1000 +
+                    (Number.isFinite(timestamp.nanoseconds) ? timestamp.nanoseconds / 1000000 : 0);
+                createdAt = new Date(milliseconds);
+            }
+
+            return createdAt && Number.isFinite(createdAt.getTime()) ? { song, createdAt } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, 20);
+
+    if (recentSongs.length === 0) {
         container.innerHTML = `
             <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; flex: 1; color: var(--text-muted);">
                 <div style="width: 80px; height: 80px; background: var(--card-bg); border-radius: 50%; display: flex; justify-content: center; align-items: center; margin-bottom: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.05);">
                     <i class="fa-solid fa-music" style="font-size: 2rem; color: var(--border);"></i>
                 </div>
-                <div style="font-size: 1.1rem; font-weight: 700; color: var(--text);">គ្មានបទចម្រៀងទេ</div>
+                <div style="font-size: 1.1rem; font-weight: 700; color: var(--text);">មិនទាន់មានបទចម្រៀងថ្មីទេ</div>
             </div>`;
         return;
     }
 
-    const top20 = songsList.slice(0, 20);
     let html = '';
+    const khmerMonths = ["មករា", "កុម្ភៈ", "មីនា", "មេសា", "ឧសភា", "មិថុនា", "កក្កដា", "សីហា", "កញ្ញា", "តុលា", "វិច្ឆិកា", "ធ្នូ"];
     
-    top20.forEach((song) => {
-        let dateStr = '';
-        if (song.createdAt) {
-            const d = new Date(song.createdAt.seconds * 1000);
-            const khmerMonths = ["មករា", "កុម្ភៈ", "មីនា", "មេសា", "ឧសភា", "មិថុនា", "កក្កដា", "សីហា", "កញ្ញា", "តុលា", "វិច្ឆិកា", "ធ្នូ"];
-            dateStr = d.getDate() + ' ' + khmerMonths[d.getMonth()] + ' ' + d.getFullYear();
-        }
+    recentSongs.forEach(({ song, createdAt }) => {
+        const dateStr = createdAt.getDate() + ' ' + khmerMonths[createdAt.getMonth()] + ' ' +
+            createdAt.getFullYear() + ' • ' +
+            createdAt.toLocaleTimeString('km-KH', { hour: '2-digit', minute: '2-digit' });
 
         let coverHtml = '';
         if (song.imageUrl && song.imageUrl.length > 10) {

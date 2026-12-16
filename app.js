@@ -303,7 +303,7 @@ window.onload = async function() {
     applyBannerPreference();
     applyChristmasSeasonalTheme();
     scheduleNextSeasonalThemeChange();
-    applyStoredViewMode();
+    localStorage.removeItem('app_view_mode');
     applySettingsToggles(); 
     listenToAuth();
     listenToAlbums();
@@ -464,6 +464,12 @@ function listenToSongsChanges() {
             updateTotalSongCount();
             saveSongsToIndexedDB(songsList);
             checkNewSongsNotification();
+            const modernNotifScreen = document.getElementById('modernNotifScreen');
+            const modernSongsTab = document.getElementById('modContentSongs');
+            if (modernNotifScreen && modernNotifScreen.style.display === 'block' &&
+                modernSongsTab && modernSongsTab.style.display === 'flex') {
+                renderModernNewSongs();
+            }
         }
         renderHomeView();
     }, (error) => {
@@ -601,22 +607,8 @@ function observeSentinel() {
 }
 
 function getSkeletonHTML(count = 6) {
-    // ឆែកមើលថាតើអ្នកប្រើកំពុងបើកទម្រង់បញ្ឈរ (List View) ឬទេ
-    const isListView = document.getElementById('songGrid')?.classList.contains('list-view');
-    
     return Array(count).fill(
-        isListView 
-        ? `
-        <div class="song-card" style="flex-direction: row; height: 110px; align-items: center; padding: 10px; gap: 12px;">
-            <div class="shimmer-effect" style="width: 90px; height: 90px; border-radius: 12px; flex-shrink: 0;"></div>
-            <div style="flex: 1; display: flex; flex-direction: column; gap: 10px; justify-content: center;">
-                <div class="skeleton-line shimmer-effect" style="width: 85%; margin: 0; height: 14px;"></div>
-                <div class="skeleton-line shimmer-effect" style="width: 50%; margin: 0; height: 12px;"></div>
-            </div>
-            <div class="shimmer-effect" style="width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;"></div>
-        </div>
-        ` 
-        : `
+        `
         <div class="skeleton-card">
             <div class="skeleton-img shimmer-effect"></div>
             <div class="skeleton-info">
@@ -1408,17 +1400,14 @@ function renderSongs() {
         if (shareBtn) shareBtn.style.display = 'none';
     }
     const searchBtn = document.getElementById('searchSongBtn');
-    const viewToggleBtn = document.getElementById('viewToggleBtn');
 
    // ថែមលក្ខខណ្ឌ currentFilterType === 'SETLIST' បញ្ចូល
     if (currentFilterType === 'PLAYLIST' || currentFilterType === 'SETLIST') {
         // លាក់ប៊ូតុងពេលចូល Playlist, Favorite ឬ Setlist
         if (searchBtn) searchBtn.style.display = 'none';
-        if (viewToggleBtn) viewToggleBtn.style.display = 'none';
     } else {
         // បង្ហាញប៊ូតុងវិញពេលនៅទំព័រផ្សេងៗ (ឧ. Home, Songs, Albums)
         if (searchBtn) searchBtn.style.display = 'inline-block';
-        if (viewToggleBtn) viewToggleBtn.style.display = 'inline-block';
     }
 
 
@@ -2150,6 +2139,36 @@ function getBannerPreference() {
     return ['default', 'christmas', 'worship'].includes(preference) ? preference : 'default';
 }
 
+function applySongCompactMode() {
+    let preference = localStorage.getItem('song_compact_mode');
+    if (preference === null) {
+        const previousPreference = localStorage.getItem('display_style');
+        if (previousPreference !== null) {
+            preference = previousPreference === 'compact' ? 'true' : 'false';
+            localStorage.setItem('song_compact_mode', preference);
+            localStorage.removeItem('display_style');
+        }
+    }
+
+    const isCompact = preference === 'true';
+    document.body.classList.toggle('songs-compact', isCompact);
+    const compactToggle = document.getElementById('songCompactToggle');
+    if (compactToggle) {
+        const label = isCompact ? 'បិទ Compact' : 'បើក Compact';
+        compactToggle.setAttribute('aria-pressed', isCompact ? 'true' : 'false');
+        compactToggle.setAttribute('aria-label', label);
+        compactToggle.title = label;
+    }
+}
+
+applySongCompactMode();
+
+function toggleSongCompactMode() {
+    const isCompact = localStorage.getItem('song_compact_mode') === 'true';
+    localStorage.setItem('song_compact_mode', isCompact ? 'false' : 'true');
+    applySongCompactMode();
+}
+
 function applyStoredTheme() {
     const preference = getThemePreference();
     document.body.classList.toggle('dark-mode', preference === 'dark');
@@ -2228,31 +2247,6 @@ function scheduleNextSeasonalThemeChange() {
         scheduleNextSeasonalThemeChange();
     }, delay);
 }
-
-function toggleViewMode() {
-    const grid = document.getElementById('songGrid');
-    grid.classList.toggle('list-view');
-    const isListView = grid.classList.contains('list-view');
-    
-    localStorage.setItem('app_view_mode', isListView ? 'list' : 'grid');
-    
-    const btn = document.getElementById('viewToggleBtn');
-    if (btn) {
-        btn.innerHTML = isListView 
-            ? '<i class="fa-solid fa-table-cells-large"></i>' 
-            : '<i class="fa-solid fa-list"></i>';
-    }
-}
-
-function applyStoredViewMode() {
-    if (localStorage.getItem('app_view_mode') === 'list') {
-        const grid = document.getElementById('songGrid');
-        if (grid) grid.classList.add('list-view');
-        const btn = document.getElementById('viewToggleBtn');
-        if (btn) btn.innerHTML = '<i class="fa-solid fa-table-cells-large"></i>';
-    }
-}
-
 
 function escapeHtml(str) { if (!str) return ''; return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;"); }
 
