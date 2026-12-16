@@ -1,11 +1,41 @@
-function addNewAlbum() { const albumName = prompt("បញ្ចូលឈ្មោះ Album ថ្មី៖"); if (albumName && albumName.trim() !== "") { db.collection("albums").add({ name: albumName.trim() }); showToast('បង្កើត Album រួចរាល់', 'success'); } }
-function deleteAlbum(event, albumName) { event.stopPropagation(); if (confirm(`លុប Album "${albumName}"?`)) { db.collection("albums").where("name", "==", albumName).get().then((snapshot) => { snapshot.forEach((doc) => doc.ref.delete()); showToast('លុប Album រួចរាល់', 'info'); }); } }
+function requireEditorAccess() {
+    if (typeof isEditor !== 'undefined' && isEditor) return true;
+    showToast('គណនីនេះមិនមានសិទ្ធិ Editor ទេ', 'error');
+    return false;
+}
+
+async function addNewAlbum() {
+    if (!requireEditorAccess()) return;
+    const albumName = prompt("បញ្ចូលឈ្មោះ Album ថ្មី៖");
+    if (!albumName || !albumName.trim()) return;
+    try {
+        await db.collection("albums").add({ name: albumName.trim() });
+        showToast('បង្កើត Album រួចរាល់', 'success');
+    } catch (error) {
+        console.error('Unable to create album:', error);
+        showToast(`បង្កើត Album មិនបាន៖ ${error.message}`, 'error');
+    }
+}
+
+async function deleteAlbum(event, albumName) {
+    event.stopPropagation();
+    if (!requireEditorAccess() || !confirm(`លុប Album "${albumName}"?`)) return;
+    try {
+        const snapshot = await db.collection("albums").where("name", "==", albumName).get();
+        await Promise.all(snapshot.docs.map((doc) => doc.ref.delete()));
+        showToast('លុប Album រួចរាល់', 'success');
+    } catch (error) {
+        console.error('Unable to delete album:', error);
+        showToast(`លុប Album មិនបាន៖ ${error.message}`, 'error');
+    }
+}
 
 async function uploadToCloudinary(base64Data) {
     const formData = new FormData(); formData.append('file', base64Data); formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET); formData.append('folder', 'worship_songs');
     const res = await fetch(CLOUDINARY_URL, { method: 'POST', body: formData });
     const data = await res.json();
-    if (data.secure_url) return data.secure_url; else throw new Error(data.error ? data.error.message : 'Upload ទៅ Cloudinary មិនបានសម្រេច');
+    if (res.ok && data.secure_url) return data.secure_url;
+    throw new Error(data.error ? data.error.message : 'Upload ទៅ Cloudinary មិនបានសម្រេច');
 }
 
 function processAndCompressFile(file, imgElemId, containerId, callback) {
@@ -53,6 +83,7 @@ function handleBatchFilesSelect(e) {
 }
 
 async function handleBatchSaveSongs() {
+    if (!requireEditorAccess()) return;
     const album = document.getElementById('batchAlbumSelect').value; const artist = document.getElementById('batchArtist').value.trim(); const saveBtn = document.getElementById('batchSaveBtn'); const previewInfo = document.getElementById('batchPreviewInfo');
     if (batchImagesArray.length === 0) return; saveBtn.disabled = true;
     try {
@@ -83,6 +114,7 @@ function switchInputType(modalType, inputType) {
 }
 async function handleAddSong(e) {
     e.preventDefault();
+    if (!requireEditorAccess()) return;
     const album = document.getElementById('songAlbumSelect').value; 
     const title = document.getElementById('songTitle').value.trim(); 
     const artist = document.getElementById('songArtist').value.trim(); 
@@ -116,6 +148,7 @@ async function handleAddSong(e) {
     finally { saveBtn.disabled = false; saveBtn.innerText = 'រក្សាទុក'; }
 }
 function openEditSongModal(songId) {
+    if (!requireEditorAccess()) return;
     const song = songsList.find(s => s.id === songId); if (!song) return;
     document.getElementById('editSongId').value = song.id; 
     document.getElementById('editSongAlbumSelect').value = song.album || customAlbums[0]; 
@@ -141,6 +174,7 @@ function openEditSongModal(songId) {
 }
 async function handleUpdateSong(e) {
     e.preventDefault();
+    if (!requireEditorAccess()) return;
     const id = document.getElementById('editSongId').value; 
     const album = document.getElementById('editSongAlbumSelect').value; 
     const title = document.getElementById('editSongTitle').value.trim(); 
@@ -165,6 +199,13 @@ async function handleUpdateSong(e) {
     } catch (err) { showToast('កែប្រែមិនបានសម្រេច៖ ' + err.message, 'error'); } 
     finally { updateBtn.disabled = false; updateBtn.innerText = 'រក្សាទុក'; }
 }
-function deleteSong(songId) { 
-    if (confirm('តើអ្នកពិតជាចង់លុបបទចម្រៀងនេះមែនទេ?')) { db.collection("songs").doc(songId).delete(); showToast('បានលុបរួចរាល់', 'info'); } 
+async function deleteSong(songId) {
+    if (!requireEditorAccess() || !confirm('តើអ្នកពិតជាចង់លុបបទចម្រៀងនេះមែនទេ?')) return;
+    try {
+        await db.collection("songs").doc(songId).delete();
+        showToast('លុបបទចម្រៀងរួចរាល់', 'success');
+    } catch (error) {
+        console.error('Unable to delete song:', error);
+        showToast(`លុបបទចម្រៀងមិនបាន៖ ${error.message}`, 'error');
+    }
 }

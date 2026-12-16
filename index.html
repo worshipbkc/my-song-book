@@ -27,7 +27,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=20261215h">
+    <link rel="stylesheet" href="style.css?v=20261216b">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
@@ -262,8 +262,8 @@
             <div class="settings-section-title">គណនី (Account)</div>
             <div class="settings-card" id="settingsAccountArea"></div>
 
-            <div id="secretAdminPanel" style="display: none; width: 100%;">
-                <div class="settings-section-title" style="color: var(--primary);">គ្រប់គ្រងទិន្នន័យ (Admin) 🔓</div>
+            <div id="editorContentTools" class="editor-only-block" style="width: 100%;">
+                <div class="settings-section-title" style="color: var(--primary);">បញ្ចូល និងគ្រប់គ្រងចម្រៀង</div>
                 <div class="settings-card">
                     <button class="settings-item" onclick="openModal('addSongModal')">
                         <div class="settings-item-left"><i class="fa-solid fa-plus-circle"></i> បញ្ចូលបទចម្រៀងថ្មី</div><i class="fa-solid fa-chevron-right" style="color: var(--border);"></i>
@@ -760,7 +760,7 @@
 
         <!-- ផ្នែកបន្ថែមថ្មីសម្រាប់ ADMIN -->
         <div id="adminSetlistContainer" style="display: none; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--border);">
-            <div style="font-size:0.9rem; font-weight:600; margin-bottom:8px; color: var(--primary);">👑 សម្រាប់ Admin: ដាក់ចូល Setlist (Public)</div>
+            <div style="font-size:0.9rem; font-weight:600; margin-bottom:8px; color: var(--primary);">សម្រាប់ Editor: ដាក់ចូល Setlist (Public)</div>
             <div id="existingSetlistsList" style="display: flex; flex-direction: column; gap: 8px;"></div>
         </div>
 
@@ -877,7 +877,7 @@
 <script src="player.js?v=20261215b"></script>
 <script src="tuner.js"></script>
 <script src="admin.js"></script>
-<script src="app.js?v=20261215m"></script>
+<script src="app.js?v=20261216c"></script>
 
 <div class="app-view" id="viewTuner">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-top: 5px;">

@@ -10,18 +10,29 @@ const firebaseConfig = {
 if (!firebase.apps.length) {
     firebase.initializeApp(firebaseConfig);
 }
-firebase.firestore().enablePersistence({ synchronizeTabs: true }).catch((err) => {});
+firebase.firestore().enablePersistence({ synchronizeTabs: true }).catch((err) => {
+    console.warn('Firestore offline persistence is unavailable:', err);
+});
 
 const db = firebase.firestore();
 const auth = firebase.auth();
 const CLOUDINARY_URL = "https://api.cloudinary.com/v1_1/jgc1rmgz/image/upload";
 const CLOUDINARY_UPLOAD_PRESET = "unsigned_preset"; 
+const ADMIN_EMAILS = new Set(["phallakhum6@gmail.com"]);
+const EDITOR_EMAILS = new Set([
+    "khumphalla5@gmail.com",
+    "ahbig272371@gmail.com",
+    "phallaking3@gmail.com"
+]);
 
-auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch((error) => {});
+auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch((error) => {
+    console.warn('Firebase Auth persistence is unavailable:', error);
+});
 
 let currentUser = null;
 let isEditor = false;
 let isAdmin = false;
+let firestoreReachable = null;
 let songsList = [];          
 let customAlbums = ['ទំនុកដំកើង', 'ទំនុកខ្មែរបរិសុទ្ធ'];
 let playlists = JSON.parse(localStorage.getItem('user_playlists') || '{}');
@@ -93,9 +104,6 @@ let isAutoScrolling = false;
 let autoScrollSpeed = 0.5;
 let autoScrollFrameReq = null;
 
-let tapCount = 0;
-let tapTimeout = null;
-
 let currentTransposeStep = 0;
 let baseSongKey = "C";
 const keysSharp = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -119,7 +127,11 @@ function releaseWakeLock() {
 }
 
 if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => {}));
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(error => {
+            console.warn('Service worker registration failed:', error);
+        });
+    });
 }
 
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -301,33 +313,6 @@ window.onload = async function() {
     updateOnlineStatus();
     checkNewSongsNotification();
 
-    const tapArea = document.getElementById('versionTapArea');
-    if (tapArea) {
-        tapArea.addEventListener('click', function() {
-            tapCount++;
-            if (tapTimeout) clearTimeout(tapTimeout);
-            
-            if (tapCount >= 3) {
-                if (isEditor) {
-                    const adminPanel = document.getElementById('secretAdminPanel');
-                    if (adminPanel.style.display === 'none') {
-                        adminPanel.style.display = 'block';
-                        showToast('មុខងារ Admin បានបើក', 'success');
-                        vibratePhone(100);
-                    } else {
-                        adminPanel.style.display = 'none';
-                        showToast('មុខងារ Admin ត្រូវបានលាក់', 'info');
-                    }
-                } else {
-                    showToast('អ្នកគ្មានសិទ្ធិជា Admin ទេ', 'error');
-                }
-                tapCount = 0;
-            } else {
-                tapTimeout = setTimeout(() => { tapCount = 0; }, 600);
-            }
-        });
-    }
-
     try {
         await initIndexedDB();
         updateOfflineStorageSummary();
@@ -344,6 +329,7 @@ window.onload = async function() {
             fetchAllSongsSilently();
         }
     } catch (e) {
+        console.warn('Offline song storage is unavailable:', e);
         fetchAllSongsSilently();
     }
 
@@ -449,7 +435,12 @@ function setQuickFilter(type, btnElement) {
 function listenToSongsChanges() {
     if (songsListenerUnsubscribe) songsListenerUnsubscribe();
 
-    songsListenerUnsubscribe = db.collection("songs").onSnapshot((snapshot) => {
+    songsListenerUnsubscribe = db.collection("songs").onSnapshot({ includeMetadataChanges: true }, (snapshot) => {
+        if (!snapshot.metadata.fromCache) {
+            firestoreReachable = true;
+            localStorage.setItem('songs_last_synced_at', String(Date.now()));
+            updateOnlineStatus();
+        }
         songsLoadError = false;
         let hasNewChanges = false;
         snapshot.docChanges().forEach((change) => {
@@ -477,6 +468,8 @@ function listenToSongsChanges() {
         renderHomeView();
     }, (error) => {
         console.error("Firebase Songs Error:", error);
+        firestoreReachable = false;
+        updateOnlineStatus();
         if (songsList.length === 0) {
             songsLoadError = true;
             renderHomeView();
@@ -682,12 +675,16 @@ function loadSongsFromIndexedDB() {
     });
 }
 
-function fetchAllSongsSilently() {
+async function fetchAllSongsSilently(source = 'default') {
     songsLoadError = false;
-    isDataLoaded = false;
+    isDataLoaded = songsList.length > 0;
     renderHomeView();
     renderSongsListOnly();
-    db.collection("songs").orderBy("createdAt", "desc").get().then((snapshot) => {
+    try {
+        const query = db.collection("songs").orderBy("createdAt", "desc");
+        const snapshot = source === 'server'
+            ? await query.get({ source: 'server' })
+            : await query.get();
         songsList = [];
         snapshot.forEach((doc) => {
             const data = doc.data();
@@ -695,21 +692,32 @@ function fetchAllSongsSilently() {
         });
         songsLoadError = false;
         isDataLoaded = true;
+        if (!snapshot.metadata.fromCache) {
+            firestoreReachable = true;
+            localStorage.setItem('songs_last_synced_at', String(Date.now()));
+            updateOnlineStatus();
+        }
         renderSongs();
         renderHomeView();
         updateTotalSongCount();
         saveSongsToIndexedDB(songsList);
         checkNewSongsNotification();
-    }).catch(err => {
+        return true;
+    } catch (err) {
         console.error("Firebase Songs Fetch Error:", err);
+        firestoreReachable = false;
+        updateOnlineStatus();
         songsLoadError = true;
+        isDataLoaded = true;
         renderHomeView();
         const grid = document.getElementById('songGrid');
         if (grid && songsList.length === 0) {
-            isDataLoaded = true;
             renderSongsLoadError(grid);
+        } else if (songsList.length > 0) {
+            renderSongs();
         }
-    });
+        return false;
+    }
 }
 
 function renderSongsLoadError(grid) {
@@ -724,12 +732,13 @@ function renderSongsLoadError(grid) {
     </div>`;
 }
 
-function retrySongsLoad() {
+async function retrySongsLoad() {
     songsLoadError = false;
-    isDataLoaded = false;
+    isDataLoaded = songsList.length > 0;
     renderHomeView();
     renderSongsListOnly();
-    fetchAllSongsSilently();
+    const loaded = await fetchAllSongsSilently('server');
+    if (!loaded) showToast('មិនអាចទាញទិន្នន័យពី Server បានទេ សូមសាកម្ដងទៀត', 'warning');
 }
 
 async function fetchAllSongsWithProgress() {
@@ -823,13 +832,12 @@ function listenToAuth() {
     auth.onAuthStateChanged((user) => {
         currentUser = user;
         if (user) {
-            const adminEmails = ["phallakhum6@gmail.com"];
-            const editorEmails = ["khumphalla5@gmail.com", "ahbig272371@gmail.com", "phallaking3@gmail.com"];
+            const email = (user.email || '').trim().toLowerCase();
 
-            if (adminEmails.includes(user.email)) {
+            if (ADMIN_EMAILS.has(email)) {
                 isAdmin = true;
                 isEditor = true;
-            } else if (editorEmails.includes(user.email)) {
+            } else if (EDITOR_EMAILS.has(email)) {
                 isAdmin = false;
                 isEditor = true;
             } else {
@@ -850,7 +858,9 @@ function listenToAuth() {
                         syncPlaylistsToCloud();
                     }
                 }
-            }).catch(() => {});
+            }).catch((error) => {
+                console.error('Unable to load user data:', error);
+            });
 
         } else { 
             isAdmin = false; 
@@ -866,8 +876,6 @@ function updateUIRoles() {
         body.classList.add('editor-authorized'); 
     } else {
         body.classList.remove('editor-authorized');
-        const adminPanel = document.getElementById('secretAdminPanel');
-        if(adminPanel) adminPanel.style.display = 'none';
     }
     
     if (document.getElementById('viewSettings').classList.contains('active')) renderSettingsView();
@@ -1193,7 +1201,7 @@ function handleDragEnd(e) {
     e.target.classList.remove('dragging');
     document.querySelectorAll('.song-card').forEach(c => c.classList.remove('drag-over'));
 }
-function handleDrop(e, targetSongId) {
+async function handleDrop(e, targetSongId) {
     e.stopPropagation();
     document.querySelectorAll('.song-card').forEach(c => c.classList.remove('drag-over'));
     
@@ -1213,15 +1221,23 @@ function handleDrop(e, targetSongId) {
             }
         } else if (currentFilterType === 'SETLIST' && isEditor) {
             const week = currentFilterValue;
-            const list = globalSetlists[week];
-            const fromIdx = list.indexOf(dragSrcId);
-            const toIdx = list.indexOf(targetSongId);
+            const list = globalSetlists[week] || [];
+            const reorderedList = [...list];
+            const fromIdx = reorderedList.indexOf(dragSrcId);
+            const toIdx = reorderedList.indexOf(targetSongId);
             if (fromIdx > -1 && toIdx > -1) {
-                list.splice(fromIdx, 1);
-                list.splice(toIdx, 0, dragSrcId);
-                db.collection("public_settings").doc("setlists").set(globalSetlists, { merge: true });
-                vibratePhone(50);
-                renderSongs();
+                reorderedList.splice(fromIdx, 1);
+                reorderedList.splice(toIdx, 0, dragSrcId);
+                const updatedSetlists = { ...globalSetlists, [week]: reorderedList };
+                try {
+                    await db.collection("public_settings").doc("setlists").set(updatedSetlists, { merge: true });
+                    globalSetlists = updatedSetlists;
+                    vibratePhone(50);
+                    renderSongs();
+                } catch (error) {
+                    console.error('Unable to reorder setlist songs:', error);
+                    showToast(`ប្តូរលំដាប់បទមិនបាន៖ ${error.message}`, 'error');
+                }
             }
         }
     }
@@ -1910,18 +1926,26 @@ function openPlaylistChooserModal(songId) {
     openModal('playlistModal');
 }
 
-function addSongToSetlist(weekName) {
+async function addSongToSetlist(weekName) {
+    if (!isEditor) {
+        showToast('គណនីនេះមិនមានសិទ្ធិ Editor ទេ', 'error');
+        return;
+    }
     const songId = document.getElementById('playlistTargetSongId').value;
-    if (!globalSetlists[weekName]) globalSetlists[weekName] = [];
-    if (!globalSetlists[weekName].includes(songId)) { 
-        globalSetlists[weekName].push(songId); 
-        db.collection("public_settings").doc("setlists").set(globalSetlists, { merge: true }).then(() => {
-            showToast(`បានបញ្ចូលទៅ ${weekName} ជោគជ័យ`, 'success'); 
-        }).catch(err => {
-            showToast(`មិនអាចបញ្ចូលបានទេ៖ ${err.message}`, 'error');
-        });
-    } else {
+    const list = globalSetlists[weekName] || [];
+    if (list.includes(songId)) {
         showToast(`បទនេះមានក្នុង ${weekName} រួចហើយ`, 'warning');
+        closeModal('playlistModal');
+        return;
+    }
+    const updatedSetlists = { ...globalSetlists, [weekName]: [...list, songId] };
+    try {
+        await db.collection("public_settings").doc("setlists").set(updatedSetlists, { merge: true });
+        globalSetlists = updatedSetlists;
+        showToast(`បានបញ្ចូលទៅ ${weekName} ជោគជ័យ`, 'success');
+    } catch (error) {
+        console.error('Unable to add song to setlist:', error);
+        showToast(`មិនអាចបញ្ចូលបានទេ៖ ${error.message}`, 'error');
     }
     closeModal('playlistModal');
 }
@@ -1970,7 +1994,7 @@ function deletePlaylist(event, pName) {
 window.addEventListener('online', () => updateOnlineStatus()); 
 window.addEventListener('offline', () => updateOnlineStatus());
 
-function updateOnlineStatus(forceOnline = false) {
+function updateOnlineStatus() {
     applyChristmasSeasonalTheme();
 
     const badge = document.getElementById('offlineSyncBadge');
@@ -1980,23 +2004,31 @@ function updateOnlineStatus(forceOnline = false) {
     const retryBtn = document.getElementById('offlineRetryBtn');
     if (!badge || !dot || !text || !detail || !retryBtn) return;
     
-    const isOnline = forceOnline || navigator.onLine;
-    if (isOnline) { 
+    const lastSyncTimestamp = Number(localStorage.getItem('songs_last_synced_at'));
+    const lastSyncText = Number.isFinite(lastSyncTimestamp) && lastSyncTimestamp > 0
+        ? new Intl.DateTimeFormat(document.documentElement.lang === 'en' ? 'en' : 'km-KH', {
+            hour: 'numeric',
+            minute: '2-digit'
+        }).format(new Date(lastSyncTimestamp))
+        : 'មិនទាន់បានធ្វើបច្ចុប្បន្នភាព';
+
+    const serverReachable = navigator.onLine && firestoreReachable !== false;
+    if (serverReachable) { 
         dot.className = 'status-dot status-online'; 
         text.innerText = 'អនឡាញ'; 
-        detail.innerText = 'ទិន្នន័យត្រូវបានធ្វើបច្ចុប្បន្នភាព';
+        detail.innerText = `ធ្វើបច្ចុប្បន្នភាពចុងក្រោយ ${lastSyncText}`;
         retryBtn.hidden = true;
         badge.classList.remove('offline');
     } else { 
         dot.className = 'status-dot status-offline'; 
-        text.innerText = 'បាត់ការតភ្ជាប់ (Offline)'; 
-        detail.innerText = 'ទិន្នន័យដែលបានរក្សាទុកអាចប្រើបាន';
+        text.innerText = navigator.onLine ? 'មិនអាចភ្ជាប់ទៅកាន់ Server' : 'បាត់ការតភ្ជាប់ (Offline)'; 
+        detail.innerText = `ប្រើទិន្នន័យរក្សាទុក · ចុងក្រោយ ${lastSyncText}`;
         retryBtn.hidden = false;
         badge.classList.add('offline');
     }
 
     badge.classList.add('show');
-    if (isOnline) {
+    if (serverReachable) {
         setTimeout(() => badge.classList.remove('show'), 3000);
     }
 }
@@ -2004,17 +2036,19 @@ function updateOnlineStatus(forceOnline = false) {
 async function retryConnection() {
     const retryBtn = document.getElementById('offlineRetryBtn');
     if (retryBtn) retryBtn.disabled = true;
-    showToast('កំពុងពិនិត្យការតភ្ជាប់...', 'info');
+    showToast('កំពុងពិនិត្យការតភ្ជាប់ទៅកាន់ Server...', 'info');
 
     try {
-        const response = await fetch('./manifest.json', { cache: 'no-store' });
-        if (!response.ok) throw new Error(`Connection check failed: ${response.status}`);
+        const loaded = await fetchAllSongsSilently('server');
+        if (!loaded) {
+            showToast('មិនអាចភ្ជាប់ទៅកាន់ Server បានទេ សូមសាកម្ដងទៀត', 'warning');
+            return;
+        }
         showToast('បានភ្ជាប់ម្តងទៀត', 'success');
-        updateOnlineStatus(true);
-        fetchAllSongsSilently();
+        updateOnlineStatus();
     } catch (error) {
         console.warn('Connection retry failed:', error);
-        showToast('មិនទាន់មានការតភ្ជាប់អ៊ីនធឺណិតទេ', 'warning');
+        showToast('មិនអាចភ្ជាប់ទៅកាន់ Server បានទេ សូមសាកម្ដងទៀត', 'warning');
     } finally {
         if (retryBtn) retryBtn.disabled = false;
     }
@@ -2420,17 +2454,27 @@ function updateFullScreenContent() {
     resetZoomState();
 }
 
-function removeSongFromSetlist(songId, event) {
+async function removeSongFromSetlist(songId, event) {
     if(event) event.stopPropagation();
     if (currentFilterType === 'SETLIST' && currentFilterValue && isEditor) {
         const week = currentFilterValue;
         if (confirm(`តើអ្នកពិតជាចង់ដកបទនេះចេញពី Setlist "${week}" មែនទេ?`)) {
-            const index = globalSetlists[week].indexOf(songId);
+            const list = globalSetlists[week] || [];
+            const index = list.indexOf(songId);
             if (index !== -1) {
-                globalSetlists[week].splice(index, 1);
-                db.collection("public_settings").doc("setlists").set(globalSetlists, { merge: true });
-                showToast('បានដកចេញពី Setlist រួចរាល់', 'info');
-                renderSongs();
+                const updatedSetlists = {
+                    ...globalSetlists,
+                    [week]: list.filter((id) => id !== songId)
+                };
+                try {
+                    await db.collection("public_settings").doc("setlists").set(updatedSetlists, { merge: true });
+                    globalSetlists = updatedSetlists;
+                    showToast('បានដកចេញពី Setlist រួចរាល់', 'success');
+                    renderSongs();
+                } catch (error) {
+                    console.error('Unable to remove song from setlist:', error);
+                    showToast(`ដកបទចេញពី Setlist មិនបាន៖ ${error.message}`, 'error');
+                }
             }
         }
     }

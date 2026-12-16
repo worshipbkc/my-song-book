@@ -643,7 +643,7 @@ body.dark-mode .toggle-switch { background: #475569; }
 .offline-sync-badge.show:not(.offline) { pointer-events: none; }
 .offline-sync-badge.offline { pointer-events: auto; }
 .status-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.status-copy small { color: var(--text-muted); font-size: 0.68rem; font-weight: 500; white-space: nowrap; }
+.status-copy small { color: var(--text-muted); font-size: 0.68rem; font-weight: 500; white-space: normal; }
 .offline-retry-btn {
     width: 44px;
     height: 44px;
@@ -1231,6 +1231,14 @@ body.dark-mode .share-option-btn.active {
 
 body.editor-authorized .editor-only {
     display: inline-flex !important;
+}
+
+.editor-only-block {
+    display: none;
+}
+
+body.editor-authorized .editor-only-block {
+    display: block;
 }
 
 /* =========================================
@@ -3273,6 +3281,52 @@ body.dark-mode ::-webkit-scrollbar-thumb:hover {
 }
 
 @media (max-width: 767px) {
+    .theme-settings-modal {
+        max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
+        padding: 28px 22px calc(24px + env(safe-area-inset-bottom)) !important;
+    }
+
+    .theme-settings-modal .modal-drag-handle {
+        width: 44px;
+        height: 5px;
+        margin-bottom: 20px;
+    }
+
+    .theme-settings-title {
+        gap: 12px;
+        margin-bottom: 8px;
+        font-size: 1.3rem;
+    }
+
+    .theme-settings-description {
+        margin-bottom: 24px;
+        font-size: 0.95rem;
+        line-height: 1.5;
+    }
+
+    .theme-settings-block {
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+
+    .theme-settings-block label {
+        font-size: 0.95rem;
+    }
+
+    .theme-settings-block .language-select {
+        min-height: 52px;
+        padding: 10px 14px;
+        border-radius: 12px;
+        font-size: 0.95rem;
+    }
+
+    .theme-settings-close {
+        min-height: 56px;
+        margin-top: 2px;
+        border-radius: 14px;
+        font-size: 1rem;
+    }
+
     .bottom-nav {
         bottom: 0;
         left: 0;
