@@ -402,6 +402,31 @@ function updateTotalSongCount() {
         const count = currentFilterType === 'CHRISTMAS' ? currentFilteredSongs.length : songsList.length;
         countEl.innerText = `${count} បទ`;
     }
+    updateDesktopSidebarCounts();
+}
+
+function updateDesktopSidebarCounts() {
+    const allCount = document.getElementById('desktopCountAll');
+    const recentCount = document.getElementById('desktopCountRecent');
+    const favoriteCount = document.getElementById('desktopCountFavorite');
+    const albumsCount = document.getElementById('desktopCountAlbums');
+    if (allCount) allCount.textContent = String(songsList.length);
+
+    if (recentCount) {
+        const oneWeekAgo = Date.now() - (7 * 24 * 60 * 60 * 1000);
+        const recentSongs = songsList.filter(song => {
+            const createdAt = song.createdAt && song.createdAt.seconds ? song.createdAt.seconds * 1000 : 0;
+            return createdAt >= oneWeekAgo;
+        });
+        recentCount.textContent = String(recentSongs.length);
+    }
+
+    if (favoriteCount) {
+        const favorites = playlists['Favorite'] || [];
+        favoriteCount.textContent = String(favorites.length);
+    }
+
+    if (albumsCount) albumsCount.textContent = String((customAlbums || []).length);
 }
 
 function normalizeFirestoreTimestamp(timestamp) {
@@ -518,6 +543,7 @@ function listenToSongsChanges() {
             }
         }
         renderHomeView();
+        updateDesktopSidebarCounts();
     }, (error) => {
         console.error("Firebase Songs Error:", error);
         firestoreReachable = false;
@@ -1929,6 +1955,7 @@ function toggleFavorite(songId, event) {
     if (index === -1) playlists['Favorite'].push(songId); else playlists['Favorite'].splice(index, 1);
     localStorage.setItem('user_playlists', JSON.stringify(playlists)); 
     syncPlaylistsToCloud();
+    updateDesktopSidebarCounts();
     renderSongsListOnly();
 }
 

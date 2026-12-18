@@ -27,7 +27,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=20261216f">
+    <link rel="stylesheet" href="style.css?v=20261218a">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
@@ -175,7 +175,6 @@
 
 
         </div>
-    </div>
 
         <div class="app-view" id="viewSongs">
     <!-- ១. លុប inline style ចេញពី sticky-action-bar ទុកតែ Class បានហើយ -->
@@ -477,6 +476,25 @@
     <button class="bottom-nav-item" id="navSongsBtn" type="button" aria-label="បទចម្រៀង" onclick="switchTab('songs')"><i class="fa-solid fa-layer-group"></i><span>បទចម្រៀង</span></button>
     <button class="bottom-nav-item" id="navAlbumsBtn" type="button" aria-label="អាល់ប៊ុម" onclick="switchTab('albums')"><i class="fa-solid fa-record-vinyl"></i><span>អាល់ប៊ុម</span></button>
     <button class="bottom-nav-item" id="navProfileBtn" type="button" aria-label="ការកំណត់" onclick="switchTab('settings')"><i class="fa-regular fa-user"></i><span>ការកំណត់</span></button>
+    <div class="desktop-library">
+        <span class="desktop-library-title">បណ្ណាល័យ</span>
+        <button class="desktop-library-item" type="button" onclick="switchTab('songs', 'songs'); setQuickFilter('ALL', null)">
+            <i class="fa-solid fa-music"></i><span>បទចម្រៀងទាំងអស់</span><b id="desktopCountAll">0</b>
+        </button>
+        <button class="desktop-library-item" type="button" onclick="switchTab('songs', 'songs'); setQuickFilter('RECENT', null)">
+            <i class="fa-solid fa-person-praying"></i><span>បទថ្មីៗ</span><b id="desktopCountRecent">0</b>
+        </button>
+        <button class="desktop-library-item" type="button" onclick="switchTab('songs', 'songs'); setQuickFilter('FAV', null)">
+            <i class="fa-solid fa-fire-flame-curved"></i><span>បទដែលស្រឡាញ់</span><b id="desktopCountFavorite">0</b>
+        </button>
+        <button class="desktop-library-item" type="button" onclick="switchTab('albums')">
+            <i class="fa-solid fa-layer-group"></i><span>បណ្ដុំបទ</span><b id="desktopCountAlbums">0</b>
+        </button>
+    </div>
+    <button class="desktop-bible-card" type="button" onclick="switchTab('songs', 'songs'); setQuickFilter('ALL', null)">
+        <i class="fa-solid fa-book-open"></i>
+        <span><strong>ព្រះគម្ពីរ</strong><small>ទំនុកដំកើង ›</small></span>
+    </button>
 </div>
 
 <div class="offline-sync-badge" id="offlineSyncBadge" role="status" aria-live="polite">

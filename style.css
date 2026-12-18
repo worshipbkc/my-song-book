@@ -3380,13 +3380,18 @@ body.dark-mode.christmas-theme .quick-icon-modern {
 
 @media (min-width: 1025px) {
     body.dark-mode.christmas-theme .bottom-nav {
-        background: rgba(21, 21, 23, 0.96);
-        border-color: rgba(255, 255, 255, 0.08);
-        box-shadow: 4px 0 22px rgba(0, 0, 0, 0.24);
+        background: var(--card-bg);
+        border-color: var(--border);
+        box-shadow: 4px 0 22px rgba(0, 0, 0, 0.12);
     }
 }
 
 .desktop-sidebar-brand {
+    display: none;
+}
+
+.desktop-library,
+.desktop-bible-card {
     display: none;
 }
 
@@ -3395,41 +3400,15 @@ body.dark-mode.christmas-theme .quick-icon-modern {
 }
 
 @media (min-width: 1025px) {
-    body,
-    body.dark-mode,
-    body.christmas-theme,
-    body.dark-mode.christmas-theme {
-        --primary: #e5a18e;
-        --primary-hover: #d78b76;
-        --bg: #101012;
-        --card-bg: #19191c;
-        --text: #f3f0ed;
-        --text-muted: #a4a0a0;
-        --border: #2b2a2d;
-        --bg-glass: rgba(16, 16, 18, 0.94);
-        background-color: var(--bg);
-        color: var(--text);
+    body {
         padding: 0 0 0 200px;
-    }
-
-    body.christmas-theme::before,
-    body.dark-mode.christmas-theme::before {
-        display: block;
-        background-color: #111114;
-        background-image:
-            linear-gradient(rgba(12, 12, 16, 0.62), rgba(12, 12, 16, 0.72)),
-            url("https://lh3.googleusercontent.com/d/1bEbbSaKPbwR6kG5IO_0IKK0aVoKXH5mm"),
-            linear-gradient(180deg, #111114 0%, #171719 100%);
-        background-size: auto, cover, auto;
-        background-position: center, center top, center;
-        background-repeat: no-repeat;
     }
 
     .main-content {
         width: 100% !important;
         max-width: none !important;
         margin: 0 !important;
-        padding: 28px 56px 48px !important;
+        padding: 32px 48px 56px !important;
         background: transparent !important;
     }
 
@@ -3448,6 +3427,12 @@ body.dark-mode.christmas-theme .quick-icon-modern {
 
     .home-sticky-wrapper {
         position: relative;
+        display: grid;
+        grid-template-columns: minmax(320px, 520px) auto;
+        grid-template-rows: auto;
+        justify-content: space-between;
+        column-gap: 24px;
+        align-items: center;
         margin: 0 0 18px;
         padding: 0;
         border: 0;
@@ -3460,17 +3445,19 @@ body.dark-mode.christmas-theme .quick-icon-modern {
     body.dark-mode.christmas-theme .home-sticky-wrapper {
         margin-bottom: 20px;
         padding: 18px 22px 14px;
-        border: 1px solid rgba(205, 224, 245, 0.2);
+        border: 1px solid var(--border);
         border-radius: 12px;
-        background: rgba(37, 56, 76, 0.78);
-        box-shadow: 0 16px 38px rgba(2, 8, 23, 0.28);
+        background: var(--bg-glass);
+        box-shadow: 0 16px 38px rgba(15, 23, 42, 0.16);
         backdrop-filter: blur(18px) saturate(1.15);
         -webkit-backdrop-filter: blur(18px) saturate(1.15);
     }
 
     .home-topbar-modern {
-        padding: 0 0 14px;
-        align-items: flex-start;
+        grid-column: 2;
+        grid-row: 1;
+        padding: 0;
+        align-items: center;
     }
 
     body.christmas-theme .home-main-title,
@@ -3485,6 +3472,7 @@ body.dark-mode.christmas-theme .quick-icon-modern {
     }
 
     .home-brand-modern {
+        display: none;
         gap: 0;
     }
 
@@ -3519,11 +3507,41 @@ body.dark-mode.christmas-theme .quick-icon-modern {
     }
 
     .home-search-bar-modern {
-        width: min(380px, 100%);
-        margin: 0 0 22px auto;
-        background: rgba(52, 70, 91, 0.76);
-        border-color: rgba(205, 224, 245, 0.2);
-        box-shadow: none;
+        grid-column: 1;
+        grid-row: 1;
+        width: min(520px, 100%);
+        height: 46px;
+        margin: 0;
+        padding: 8px 12px;
+        border-radius: 10px;
+        background: var(--card-bg);
+        border-color: var(--border);
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+    }
+
+    .home-actions-modern {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .home-actions-modern .icon-btn-modern {
+        border: 0;
+        background: transparent;
+    }
+
+    .home-search-input {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .home-search-scope {
+        max-width: 92px;
+    }
+
+    .home-search-dropdown-spacing {
+        grid-column: 1;
+        grid-row: 2;
     }
     .home-search-dropdown-spacing {
         left: auto;
@@ -3536,11 +3554,11 @@ body.dark-mode.christmas-theme .quick-icon-modern {
     }
 
     .home-hero-modern {
-        min-height: 314px;
+        min-height: 360px;
         margin: 0 0 24px;
         padding: 40px;
-        border-radius: 12px;
-        box-shadow: 0 18px 36px rgba(0, 0, 0, 0.28);
+        border-radius: 16px;
+        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.32);
     }
 
     .home-hero-bg {
@@ -3556,7 +3574,7 @@ body.dark-mode.christmas-theme .quick-icon-modern {
     }
 
     .home-hero-content-modern {
-        max-width: 76%;
+        max-width: 68%;
     }
 
     .hero-tag-modern {
@@ -3577,7 +3595,7 @@ body.dark-mode.christmas-theme .quick-icon-modern {
     .home-quick-modern {
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 14px;
-        max-width: 920px;
+        max-width: none;
         margin: 0 0 32px;
     }
 
@@ -3645,7 +3663,7 @@ body.dark-mode.christmas-theme .quick-icon-modern {
     }
 
     .modern-square-card {
-        width: 190px;
+        width: 210px;
     }
 
     .modern-landscape-card {
@@ -3706,9 +3724,9 @@ body.dark-mode.christmas-theme .quick-icon-modern {
         justify-content: flex-start;
         overflow: hidden;
         border: 0;
-        border-right: 1px solid #252528;
+        border-right: 1px solid var(--border);
         border-radius: 0;
-        background: #151517;
+        background: var(--card-bg);
         box-shadow: none;
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
@@ -3725,7 +3743,7 @@ body.dark-mode.christmas-theme .quick-icon-modern {
         gap: 10px;
         min-height: 64px;
         margin: 0 0 24px;
-        color: #f3f0ed;
+        color: var(--text);
     }
 
     .desktop-sidebar-logo {
@@ -3749,9 +3767,112 @@ body.dark-mode.christmas-theme .quick-icon-modern {
     }
 
     .desktop-sidebar-brand span {
-        color: #999496;
+        color: var(--text-muted);
         font-size: 0.66rem;
         white-space: nowrap;
+    }
+
+    .desktop-library {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-top: 22px;
+        padding-top: 18px;
+        border-top: 1px solid var(--border);
+    }
+
+    .desktop-library-title {
+        margin-bottom: 8px;
+        color: var(--text-muted);
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+
+    .desktop-library-item {
+        display: grid;
+        grid-template-columns: 22px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        height: 38px;
+        padding: 0 8px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text-muted);
+        font: inherit;
+        font-size: 0.74rem;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .desktop-library-item i {
+        font-size: 0.88rem;
+        color: var(--text-muted);
+    }
+
+    .desktop-library-item span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .desktop-library-item b {
+        color: var(--text-muted);
+        font-size: 0.68rem;
+    }
+
+    .desktop-library-item:hover,
+    .desktop-library-item:focus-visible {
+        background: var(--bg);
+        color: var(--text);
+        outline: none;
+    }
+
+    .desktop-bible-card {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        margin-top: auto;
+        padding: 11px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--card-bg);
+        color: var(--text);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .desktop-bible-card > i {
+        display: grid;
+        width: 34px;
+        height: 34px;
+        place-items: center;
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--primary);
+        font-size: 1rem;
+    }
+
+    .desktop-bible-card span {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .desktop-bible-card strong {
+        font-size: 0.78rem;
+    }
+
+    .desktop-bible-card small {
+        margin-top: 3px;
+        color: var(--text-muted);
+        font-size: 0.66rem;
     }
 
     .bottom-nav-item {
@@ -3761,7 +3882,7 @@ body.dark-mode.christmas-theme .quick-icon-modern {
         padding: 0 10px;
         gap: 12px;
         border-radius: 9px;
-        color: #aaa6a7;
+        color: var(--text-muted);
         font-size: 0.82rem;
     }
 
