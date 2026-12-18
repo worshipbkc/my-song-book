@@ -513,33 +513,43 @@ function createPlaylistPdfCoverPage(playlistName, songCount, mode, pageSize, tot
     });
     ctx.globalAlpha = 1;
 
+    const leftNoteX = artX - artRadius * 0.23;
+    const rightNoteX = artX + artRadius * 0.18;
+    const leftNoteY = artY + artRadius * 0.26;
+    const rightNoteY = artY + artRadius * 0.2;
+    const leftStemX = leftNoteX + artRadius * 0.1;
+    const rightStemX = rightNoteX + artRadius * 0.1;
+    const leftStemY = artY - artRadius * 0.38;
+    const rightStemY = artY - artRadius * 0.45;
+
+    ctx.fillStyle = colors.primary;
+    ctx.beginPath();
+    ctx.ellipse(leftNoteX, leftNoteY, artRadius * 0.13, artRadius * 0.085, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(rightNoteX, rightNoteY, artRadius * 0.13, artRadius * 0.085, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.strokeStyle = colors.primary;
     ctx.lineWidth = Math.max(8, artRadius * 0.075);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(artX, artY - artRadius * 0.48);
-    ctx.lineTo(artX, artY + artRadius * 0.28);
-    ctx.moveTo(artX - artRadius * 0.25, artY - artRadius * 0.15);
-    ctx.lineTo(artX + artRadius * 0.25, artY - artRadius * 0.15);
+    ctx.moveTo(leftStemX, leftNoteY);
+    ctx.lineTo(leftStemX, leftStemY);
+    ctx.moveTo(rightStemX, rightNoteY);
+    ctx.lineTo(rightStemX, rightStemY);
     ctx.stroke();
 
-    ctx.fillStyle = colors.primary;
-    [-0.38, 0.38].forEach(offset => {
-        const noteX = artX + artRadius * offset;
-        const noteY = artY + artRadius * 0.52;
-        ctx.beginPath();
-        ctx.ellipse(noteX, noteY, artRadius * 0.09, artRadius * 0.06, -0.3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(noteX + artRadius * 0.07, noteY - artRadius * 0.02);
-        ctx.lineTo(noteX + artRadius * 0.07, noteY - artRadius * 0.31);
-        ctx.stroke();
-    });
+    ctx.beginPath();
+    ctx.moveTo(leftStemX, leftStemY);
+    ctx.lineTo(rightStemX, rightStemY);
+    ctx.lineTo(rightStemX, rightStemY + artRadius * 0.13);
+    ctx.lineTo(leftStemX, leftStemY + artRadius * 0.13);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = colors.primary;
-    ctx.font = 'bold 30px "Kantumruy Pro", sans-serif';
+    ctx.font = 'bold 36px "Kantumruy Pro", sans-serif';
     ctx.fillText('ចម្រៀងសរសើរដំកើងព្រះ', width / 2, height * 0.25, width - 120);
 
     ctx.fillStyle = colors.muted;
