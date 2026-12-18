@@ -1755,6 +1755,8 @@ function openFullScreenModal(songId) {
     
     currentFullscreenIndex = songIndex; updateFullScreenContent(); 
     document.getElementById('fullScreenModal').classList.add('active');
+    document.documentElement.classList.add('fullscreen-open');
+    document.body.classList.add('fullscreen-open');
     history.pushState({ modal: true }, '', ''); // ចំណាំទុកក្នុងប្រវត្តិ ពេលបើក Modal
     requestWakeLock(); 
     document.body.classList.remove('no-scroll');
@@ -1762,6 +1764,8 @@ function openFullScreenModal(songId) {
 
 function closeFullScreenModalDirect() { 
     document.getElementById('fullScreenModal').classList.remove('active'); 
+    document.documentElement.classList.remove('fullscreen-open');
+    document.body.classList.remove('fullscreen-open');
     resetZoomState(); 
     releaseWakeLock(); 
 }
@@ -1779,9 +1783,11 @@ function slideFullScreen(direction, event) {
 // មុខងារ Zoom និងអូសរូបភាព (Smooth & Native Feel)
 // =========================================
 let scale = 1, pointX = 0, pointY = 0, startX = 0, startY = 0;
-let initialDist = 0, initialScale = 1; 
-let isDragging = false, isPinching = false, lastTapTime = 0, animFrame = null;
+let initialDist = 0, initialScale = 1, pinchStartX = 0, pinchStartY = 0;
+let pinchOriginX = 0, pinchOriginY = 0;
+let isDragging = false, isPinching = false, gestureWasPinch = false, lastTapTime = 0, animFrame = null;
 let currentRotation = 0;
+let appliedImageRotation = null;
 
 function resetZoomState() { 
     scale = 1; pointX = 0; pointY = 0; 
@@ -1813,41 +1819,50 @@ function clampPan() {
 }
 
 function updateTransform() {
-    if (animFrame) cancelAnimationFrame(animFrame);
+    if (animFrame) return;
     animFrame = requestAnimationFrame(() => {
+        animFrame = null;
         const img = document.getElementById('fullScreenImg');
         const container = document.getElementById('fullScreenImgContainer');
         
         if (img && container) {
-            // កំណត់ទំហំរូបភាពឱ្យសមនឹងអេក្រង់ពេលបង្វិល
-            const cw = container.clientWidth - parseFloat(window.getComputedStyle(container).paddingLeft) * 2;
-            const ch = container.clientHeight - parseFloat(window.getComputedStyle(container).paddingTop) * 2;
-
-            if (currentRotation === 90 || currentRotation === 270) {
-                img.style.maxWidth = ch + "px";
-                img.style.maxHeight = cw + "px";
-            } else {
-                img.style.maxWidth = "100%";
-                img.style.maxHeight = "100%";
-            }
-
+            updateImageFit(img, container);
             clampPan(); // គណនាទប់រូបភាពកុំឱ្យលៀនចេញមុននឹងធ្វើចលនា
-            
-            // ដាក់ Transition ឱ្យរលូន តែពេលលែងដៃប៉ុណ្ណោះ (ពេលកំពុងអូសត្រូវដកចេញឱ្យទាន់ចិត្ត)
-            if (!isDragging && !isPinching) {
-                img.style.transition = 'transform 0.25s cubic-bezier(0.25, 0.8, 0.25, 1)';
-            } else {
-                img.style.transition = 'none';
-            }
-
             img.style.transform = `translate3d(${pointX}px, ${pointY}px, 0px) scale(${scale}) rotate(${currentRotation}deg)`;
         }
     });
 }
 
+function updateImageFit(img, container) {
+    if (appliedImageRotation === currentRotation) return;
+
+    const cw = container.clientWidth - parseFloat(window.getComputedStyle(container).paddingLeft) * 2;
+    const ch = container.clientHeight - parseFloat(window.getComputedStyle(container).paddingTop) * 2;
+
+    if (currentRotation === 90 || currentRotation === 270) {
+        img.style.maxWidth = `${ch}px`;
+        img.style.maxHeight = `${cw}px`;
+    } else {
+        img.style.maxWidth = '100%';
+        img.style.maxHeight = '100%';
+    }
+
+    appliedImageRotation = currentRotation;
+}
+
+function setImageTransition(enabled) {
+    const img = document.getElementById('fullScreenImg');
+    if (!img) return;
+
+    img.style.transition = enabled
+        ? 'transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)'
+        : 'none';
+}
+
 function rotateImage() {
     currentRotation += 90;
     if (currentRotation >= 360) currentRotation = 0;
+    appliedImageRotation = null;
     updateTransform();
     if (currentRotation === 90 || currentRotation === 270) {
         showToast("ទម្រង់អានផ្តេក", "info");
@@ -1862,19 +1877,34 @@ function initPinchToZoom() {
     function getDistance(touches) { 
         return Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY); 
     }
+    function getMidpoint(touches) {
+        return {
+            x: (touches[0].clientX + touches[1].clientX) / 2,
+            y: (touches[0].clientY + touches[1].clientY) / 2
+        };
+    }
     
     container.addEventListener('touchstart', (e) => {
         if (e.touches.length === 2) { 
             e.preventDefault(); // ទប់កុំឱ្យ Browser ធ្វើការ
             isPinching = true; 
+            gestureWasPinch = true;
             isDragging = false; 
             initialDist = getDistance(e.touches); 
             initialScale = scale; // កត់ត្រាទំហំមុនពេលចាប់ផ្តើម Zoom
+            const midpoint = getMidpoint(e.touches);
+            const bounds = container.getBoundingClientRect();
+            pinchStartX = midpoint.x - (bounds.left + bounds.width / 2);
+            pinchStartY = midpoint.y - (bounds.top + bounds.height / 2);
+            pinchOriginX = (pinchStartX - pointX) / scale;
+            pinchOriginY = (pinchStartY - pointY) / scale;
+            setImageTransition(false);
         } else if (e.touches.length === 1) { 
             if (scale > 1) { 
                 isDragging = true; 
                 startX = e.touches[0].clientX - pointX; 
                 startY = e.touches[0].clientY - pointY; 
+                setImageTransition(false);
             } else { 
                 startX = e.touches[0].clientX; 
             } 
@@ -1890,6 +1920,10 @@ function initPinchToZoom() {
             if (initialDist > 0) { 
                 // អនុញ្ញាតឱ្យ Zoom ធំបំផុតដល់ 5x (ច្បាស់ជាងមុន)
                 scale = Math.min(Math.max(1, initialScale * (newDist / initialDist)), 5); 
+                const midpoint = getMidpoint(e.touches);
+                const bounds = container.getBoundingClientRect();
+                pointX = midpoint.x - (bounds.left + bounds.width / 2) - pinchOriginX * scale;
+                pointY = midpoint.y - (bounds.top + bounds.height / 2) - pinchOriginY * scale;
                 updateTransform(); 
             } 
         } else if (isDragging && e.touches.length === 1 && scale > 1) { 
@@ -1904,12 +1938,13 @@ function initPinchToZoom() {
         if (e.touches.length < 2) isPinching = false; 
         
         if (e.touches.length === 0) { 
+            isDragging = false;
+            setImageTransition(true);
             if (scale <= 1) {
                 resetZoomState(); 
             } else {
                 updateTransform(); // ឱ្យវាលោតចូលគែមវិញយ៉ាងរលូន (Snap to boundary)
             }
-            isDragging = false; 
         }
         
         // អនុញ្ញាតឱ្យទាញប្តូរបទ (Swipe) តែពេលរូបភាពមានទំហំធម្មតា (Scale = 1) និងមិនមែនកំពុង Zoom
@@ -1919,20 +1954,35 @@ function initPinchToZoom() {
         }
 
         // ចុច ២ ដង ដើម្បី Zoom (Double Tap)
-        const now = new Date().getTime(); 
+        const now = new Date().getTime();
         const tapGap = now - lastTapTime;
-        if (tapGap < 300 && tapGap > 0) { 
-             if (scale > 1 || currentRotation !== 0) { 
-                 currentRotation = 0; 
-                 resetZoomState(); 
-             } else { 
-                 scale = 2.5; // Double tap ពង្រីក 2.5x
-                 pointX = 0; pointY = 0; 
-                 updateTransform(); 
-             } 
+        if (!gestureWasPinch && e.changedTouches.length === 1 && tapGap < 300 && tapGap > 0) {
+            setImageTransition(true);
+            if (scale > 1 || currentRotation !== 0) {
+                currentRotation = 0;
+                appliedImageRotation = null;
+                resetZoomState();
+            } else {
+                scale = 2.5;
+                pointX = 0;
+                pointY = 0;
+                updateTransform();
+            }
         }
-        lastTapTime = now;
+        if (e.touches.length === 0) {
+            lastTapTime = !gestureWasPinch && e.changedTouches.length === 1 ? now : 0;
+            gestureWasPinch = false;
+        }
     }, { passive: false });
+
+    container.addEventListener('touchcancel', () => {
+        isPinching = false;
+        isDragging = false;
+        gestureWasPinch = false;
+        lastTapTime = 0;
+        setImageTransition(true);
+        updateTransform();
+    }, { passive: true });
 }
 
 function shareAppDirectly() {
@@ -3403,8 +3453,11 @@ document.addEventListener('DOMContentLoaded', () => {
     let isDetermined = false;
     
     fullScreenModal.addEventListener('touchstart', (e) => {
-        if (typeof scale !== 'undefined' && scale > 1) return; 
-        if (e.touches.length > 1) return;
+        if ((typeof scale !== 'undefined' && scale > 1) || e.touches.length > 1) {
+            isDraggingDown = false;
+            isDetermined = false;
+            return;
+        }
         
         if (fullScreenModal.classList.contains('lyrics-mode') && lyricsContainer.scrollTop > 5) {
             return;
@@ -3419,6 +3472,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }, { passive: true });
     
     fullScreenModal.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 1 || isPinching || (typeof scale !== 'undefined' && scale > 1)) {
+            isDraggingDown = false;
+            isDetermined = false;
+            fullScreenModal.style.transform = '';
+            return;
+        }
+
         if (typeof isAutoScrolling !== 'undefined' && isAutoScrolling) return; 
 
         const currentY = e.touches[0].screenY;

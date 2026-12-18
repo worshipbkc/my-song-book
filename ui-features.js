@@ -485,10 +485,57 @@ function createPlaylistPdfCoverPage(playlistName, songCount, mode, pageSize, tot
     ctx.fillStyle = accent;
     ctx.fillRect(0, 0, width, 18);
 
-    ctx.fillStyle = colors.surface;
+    const artX = width * 0.82;
+    const artY = height * 0.27;
+    const artRadius = Math.min(width, height) * 0.18;
+    const artGradient = ctx.createLinearGradient(
+        artX - artRadius,
+        artY - artRadius,
+        artX + artRadius,
+        artY + artRadius
+    );
+    artGradient.addColorStop(0, mode === 'dark' ? '#1e3a8a' : '#eff6ff');
+    artGradient.addColorStop(1, colors.surface);
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(width * 0.82, height * 0.34, Math.min(width, height) * 0.2, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(artX, artY, artRadius, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = artGradient;
+    ctx.fillRect(artX - artRadius, artY - artRadius, artRadius * 2, artRadius * 2);
+
+    ctx.globalAlpha = 0.18;
+    ctx.strokeStyle = colors.primary;
+    ctx.lineWidth = 3;
+    [0.58, 0.78].forEach(scale => {
+        ctx.beginPath();
+        ctx.arc(artX, artY, artRadius * scale, 0, Math.PI * 2);
+        ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+
+    ctx.strokeStyle = colors.primary;
+    ctx.lineWidth = Math.max(8, artRadius * 0.075);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(artX, artY - artRadius * 0.48);
+    ctx.lineTo(artX, artY + artRadius * 0.28);
+    ctx.moveTo(artX - artRadius * 0.25, artY - artRadius * 0.15);
+    ctx.lineTo(artX + artRadius * 0.25, artY - artRadius * 0.15);
+    ctx.stroke();
+
+    ctx.fillStyle = colors.primary;
+    [-0.38, 0.38].forEach(offset => {
+        const noteX = artX + artRadius * offset;
+        const noteY = artY + artRadius * 0.52;
+        ctx.beginPath();
+        ctx.ellipse(noteX, noteY, artRadius * 0.09, artRadius * 0.06, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(noteX + artRadius * 0.07, noteY - artRadius * 0.02);
+        ctx.lineTo(noteX + artRadius * 0.07, noteY - artRadius * 0.31);
+        ctx.stroke();
+    });
+    ctx.restore();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = colors.primary;
@@ -523,6 +570,12 @@ function createPlaylistPdfCoverPage(playlistName, songCount, mode, pageSize, tot
     ctx.fillText(`${songCount} បទចម្រៀង`, width / 2, height * 0.7);
     ctx.font = '22px "Kantumruy Pro", sans-serif';
     ctx.fillText('រៀបចំសម្រាប់ការថ្វាយបង្គំ', width / 2, height * 0.75);
+    ctx.fillStyle = colors.text;
+    ctx.font = 'bold 22px "Kantumruy Pro", sans-serif';
+    ctx.fillText('រួមគ្នាសរសើរ និងថ្វាយបង្គំដោយអំណរ', width / 2, height * 0.83, width - 120);
+    ctx.fillStyle = colors.primary;
+    ctx.font = '20px "Kantumruy Pro", sans-serif';
+    ctx.fillText('ទំនុកតម្កើង 100:2', width / 2, height * 0.87);
     ctx.textAlign = 'left';
 
     drawPlaylistPdfFooter(ctx, pageSize, colors, 1, totalPages, playlistName);
@@ -1278,18 +1331,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!ptrIndicator) return;
 
+    const isRefreshViewActive = () => Boolean(
+        document.querySelector('#viewHome.active, #viewSongs.active')
+    );
+
     // ចាប់ផ្តើមប៉ះ
     document.addEventListener('touchstart', (e) => {
         // អនុញ្ញាតឱ្យទាញបាន តែពេលអេក្រង់នៅខាងលើគេ (Scroll Top = 0)
-        if (window.scrollY === 0) {
+        if (e.touches.length === 1 && isRefreshViewActive() && window.scrollY === 0) {
             ptrStartY = e.touches[0].screenY;
+            ptrCurrentY = ptrStartY;
             isPulling = true;
+        } else {
+            isPulling = false;
         }
     }, { passive: true });
 
     // កំពុងអូសចុះក្រោម
     document.addEventListener('touchmove', (e) => {
         if (!isPulling) return;
+        if (e.touches.length !== 1 || !isRefreshViewActive()) {
+            isPulling = false;
+            ptrIndicator.style.top = '-50px';
+            return;
+        }
         ptrCurrentY = e.touches[0].screenY;
         const pullDistance = ptrCurrentY - ptrStartY;
         
@@ -1306,6 +1371,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('touchend', () => {
         if (!isPulling) return;
         isPulling = false;
+        if (!isRefreshViewActive()) {
+            ptrIndicator.style.top = '-50px';
+            ptrStartY = 0;
+            ptrCurrentY = 0;
+            return;
+        }
         const pullDistance = ptrCurrentY - ptrStartY;
         
         // បើទាញចុះក្រោមលើសពី 100px នោះយើងចាត់ទុកថាជាការ Refresh
@@ -1333,6 +1404,13 @@ document.addEventListener('DOMContentLoaded', () => {
         ptrStartY = 0;
         ptrCurrentY = 0;
     });
+
+    document.addEventListener('touchcancel', () => {
+        isPulling = false;
+        ptrStartY = 0;
+        ptrCurrentY = 0;
+        ptrIndicator.style.top = '-50px';
+    }, { passive: true });
 });
 
 /* =========================================
