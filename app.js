@@ -2069,6 +2069,28 @@ function closeModal(modalId) {
 
 function openCreatePlaylistModal() { openModal('playlistModal'); }
 
+function getSortedSetlistNames(setlists) {
+    const khmerDigits = '០១២៣៤៥៦៧៨៩';
+    const getWeekNumber = (name) => {
+        const match = String(name).match(/[០-៩0-9]+/);
+        if (!match) return null;
+        const westernDigits = match[0].replace(/[០-៩]/g, digit => String(khmerDigits.indexOf(digit)));
+        const number = Number(westernDigits);
+        return Number.isFinite(number) ? number : null;
+    };
+
+    return Object.keys(setlists || {}).sort((first, second) => {
+        const firstNumber = getWeekNumber(first);
+        const secondNumber = getWeekNumber(second);
+        if (firstNumber === null && secondNumber !== null) return 1;
+        if (firstNumber !== null && secondNumber === null) return -1;
+        if (firstNumber !== null && secondNumber !== null && firstNumber !== secondNumber) {
+            return firstNumber - secondNumber;
+        }
+        return first.localeCompare(second, 'km');
+    });
+}
+
 function openPlaylistChooserModal(songId) {
     document.getElementById('playlistTargetSongId').value = songId;
     
@@ -2079,7 +2101,7 @@ function openPlaylistChooserModal(songId) {
     
     const setlistContainer = document.getElementById('adminSetlistContainer');
     if (isEditor) {
-        const sKeys = Object.keys(globalSetlists);
+        const sKeys = getSortedSetlistNames(globalSetlists);
         let sHtml = sKeys.map(w => `<button type="button" onclick="addSongToSetlist('${w}')" style="display:flex; justify-content:space-between; align-items:center; width:100%; border:1px solid var(--primary); border-radius:8px; background:rgba(37,99,235,0.05); color:var(--primary); padding:10px; font-size:0.85rem; font-weight: 600; margin-bottom: 6px;"><span>📅 ${escapeHtml(w)}</span><i class="fa-solid fa-plus"></i></button>`).join('');
         document.getElementById('existingSetlistsList').innerHTML = sHtml;
         setlistContainer.style.display = 'block';
