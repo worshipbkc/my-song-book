@@ -27,7 +27,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=20261218a">
+    <link rel="stylesheet" href="style.css?v=20261218e">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
@@ -85,17 +85,19 @@
 
     <!-- Search Bar សម្រាប់ Home -->
     <div class="home-search-bar-modern pos-relative no-padding">
-        <i class="fa-solid fa-magnifying-glass search-icon-left"></i>
-        <input type="text" id="homeSearchInput" class="home-search-input" placeholder="Search songs, artists, or keywords..." oninput="debouncedHomeSearch()" onfocus="handleHomeSearch()" onkeydown="handleHomeSearchKey(event)" autocomplete="off" aria-label="ស្វែងរកបទចម្រៀង">
+        <div class="home-search-field">
+            <i class="fa-solid fa-magnifying-glass search-icon-left"></i>
+            <input type="text" id="homeSearchInput" class="home-search-input" placeholder="Search songs, artists, or keywords..." oninput="debouncedHomeSearch()" onfocus="handleHomeSearch()" onkeydown="handleHomeSearchKey(event)" autocomplete="off" aria-label="ស្វែងរកបទចម្រៀង">
+            <button id="clearHomeSearchBtn" class="clear-search-btn" type="button" aria-label="លុបការស្វែងរក" onclick="clearHomeSearch()">
+                <i class="fa-solid fa-circle-xmark"></i>
+            </button>
+        </div>
         <select id="homeSearchScope" class="home-search-scope" aria-label="ប្រភេទស្វែងរក" onchange="setHomeSearchScope(this.value)">
             <option value="all">ទាំងអស់</option>
             <option value="songs">បទ</option>
             <option value="artists">អ្នកចម្រៀង</option>
             <option value="albums">អាល់ប៊ុម</option>
         </select>
-        <button id="clearHomeSearchBtn" class="clear-search-btn" type="button" aria-label="លុបការស្វែងរក" onclick="clearHomeSearch()">
-            <i class="fa-solid fa-circle-xmark"></i>
-        </button>
     </div>
     <div class="search-dropdown home-search-dropdown-spacing" id="homeSearchDropdown"></div>
 
@@ -795,7 +797,7 @@
         <div class="modal-drag-handle"></div>
         <h3 style="font-size: 1.1rem; margin-bottom: 16px; text-align: center;">📤 ការកំណត់ចែករំលែក</h3>
         
-        <p style="font-size: 0.85rem; font-weight: 600; margin-bottom: 8px;">ជ្រើសរើសទម្រង់រូបភាព៖</p>
+        <p style="font-size: 0.85rem; font-weight: 600; margin-bottom: 8px;">ជ្រើសរើសរបៀបបង្ហាញបទ៖</p>
         <div class="share-options-grid">
             <button class="share-option-btn active" id="shareOptMusician" onclick="setShareMode('musician')">
                 <i class="fa-solid fa-guitar"></i> អ្នកភ្លេង (មាន Chord)
@@ -891,7 +893,7 @@
     </div>
 </div>
 <script src="language.js"></script>
-<script src="ui-features.js?v=20261216j"></script>
+<script src="ui-features.js?v=20261218a"></script>
 <script src="player.js?v=20261215b"></script>
 <script src="tuner.js"></script>
 <script src="admin.js"></script>
