@@ -1336,33 +1336,49 @@ document.addEventListener('DOMContentLoaded', () => {
     let ptrStartY = 0;
     let ptrCurrentY = 0;
     let isPulling = false;
+    let ptrViewId = null;
+    let ptrResetTimeout = null;
     const ptrIndicator = document.getElementById('ptr-indicator');
     const ptrIcon = document.querySelector('.ptr-icon');
 
     if (!ptrIndicator) return;
 
-    const isRefreshViewActive = () => Boolean(
-        document.querySelector('#viewHome.active, #viewSongs.active')
-    );
+    const getActiveRefreshView = () => document.querySelector('#viewHome.active, #viewSongs.active');
+    const resetPullToRefresh = () => {
+        if (ptrResetTimeout !== null) {
+            clearTimeout(ptrResetTimeout);
+            ptrResetTimeout = null;
+        }
+        isPulling = false;
+        ptrViewId = null;
+        ptrStartY = 0;
+        ptrCurrentY = 0;
+        ptrIndicator.classList.remove('ptr-loading');
+        ptrIndicator.style.top = '-50px';
+    };
+    window.cancelPullToRefresh = resetPullToRefresh;
 
     // ចាប់ផ្តើមប៉ះ
     document.addEventListener('touchstart', (e) => {
+        const activeView = getActiveRefreshView();
         // អនុញ្ញាតឱ្យទាញបាន តែពេលអេក្រង់នៅខាងលើគេ (Scroll Top = 0)
-        if (e.touches.length === 1 && isRefreshViewActive() && window.scrollY === 0) {
+        if (e.touches.length === 1 && activeView && activeView.contains(e.target) && window.scrollY === 0) {
             ptrStartY = e.touches[0].screenY;
             ptrCurrentY = ptrStartY;
+            ptrViewId = activeView.id;
             isPulling = true;
         } else {
             isPulling = false;
+            ptrViewId = null;
         }
     }, { passive: true });
 
     // កំពុងអូសចុះក្រោម
     document.addEventListener('touchmove', (e) => {
         if (!isPulling) return;
-        if (e.touches.length !== 1 || !isRefreshViewActive()) {
-            isPulling = false;
-            ptrIndicator.style.top = '-50px';
+        const activeView = getActiveRefreshView();
+        if (e.touches.length !== 1 || !activeView || activeView.id !== ptrViewId) {
+            resetPullToRefresh();
             return;
         }
         ptrCurrentY = e.touches[0].screenY;
@@ -1381,10 +1397,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('touchend', () => {
         if (!isPulling) return;
         isPulling = false;
-        if (!isRefreshViewActive()) {
-            ptrIndicator.style.top = '-50px';
-            ptrStartY = 0;
-            ptrCurrentY = 0;
+        const refreshViewId = ptrViewId;
+        ptrViewId = null;
+        const activeView = getActiveRefreshView();
+        if (!refreshViewId || !activeView || activeView.id !== refreshViewId) {
+            resetPullToRefresh();
             return;
         }
         const pullDistance = ptrCurrentY - ptrStartY;
@@ -1395,31 +1412,33 @@ document.addEventListener('DOMContentLoaded', () => {
             ptrIndicator.style.top = '15px'; // ទម្លាក់រង្វង់មកនៅចំកណ្តាល
             vibratePhone(30); // ញ័រតិចៗ
             
-            // ហៅមុខងារទាញយកទិន្នន័យ (Fetch Data) មកវិញ
+            // ទាញទិន្នន័យ និងធ្វើ render តែលើផ្ទាំងដែលចាប់ផ្ដើម gesture
             if (typeof fetchAllSongsSilently === 'function') {
-                fetchAllSongsSilently();
+                fetchAllSongsSilently('default', refreshViewId);
             }
             
             // បិទរង្វង់វិលវិញក្រោយ ២វិនាទី
-            setTimeout(() => {
+            if (ptrResetTimeout !== null) clearTimeout(ptrResetTimeout);
+            ptrResetTimeout = setTimeout(() => {
+                ptrResetTimeout = null;
                 ptrIndicator.classList.remove('ptr-loading');
                 ptrIndicator.style.top = '-50px';
-                showToast('ទិន្នន័យត្រូវបានធ្វើបច្ចុប្បន្នភាព', 'success');
+                const currentView = getActiveRefreshView();
+                if (currentView && currentView.id === refreshViewId) {
+                    showToast('ទិន្នន័យត្រូវបានធ្វើបច្ចុប្បន្នភាព', 'success');
+                }
             }, 1500);
             
         } else {
             // បើទាញមិនដល់កំណត់ ឱ្យវាលោតទៅលាក់ខ្លួនវិញ
-            ptrIndicator.style.top = '-50px';
+            resetPullToRefresh();
         }
         ptrStartY = 0;
         ptrCurrentY = 0;
     });
 
     document.addEventListener('touchcancel', () => {
-        isPulling = false;
-        ptrStartY = 0;
-        ptrCurrentY = 0;
-        ptrIndicator.style.top = '-50px';
+        resetPullToRefresh();
     }, { passive: true });
 });
 

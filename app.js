@@ -531,7 +531,8 @@ function listenToSongsChanges() {
         if (hasNewChanges) {
             songsList.sort(compareSongsByCreatedAtDescending);
             isDataLoaded = true;
-            renderSongs();
+            const songsView = document.getElementById('viewSongs');
+            if (songsView && songsView.classList.contains('active')) renderSongs();
             updateTotalSongCount();
             saveSongsToIndexedDB(songsList);
             checkNewSongsNotification();
@@ -542,7 +543,8 @@ function listenToSongsChanges() {
                 renderModernNewSongs();
             }
         }
-        renderHomeView();
+        const homeView = document.getElementById('viewHome');
+        if (homeView && homeView.classList.contains('active')) renderHomeView();
         updateDesktopSidebarCounts();
     }, (error) => {
         console.error("Firebase Songs Error:", error);
@@ -550,7 +552,13 @@ function listenToSongsChanges() {
         updateOnlineStatus();
         if (songsList.length === 0) {
             songsLoadError = true;
-            renderHomeView();
+            const homeView = document.getElementById('viewHome');
+            const songsView = document.getElementById('viewSongs');
+            if (homeView && homeView.classList.contains('active')) {
+                renderHomeView();
+            } else if (songsView && songsView.classList.contains('active')) {
+                renderSongsLoadError(document.getElementById('songGrid'));
+            }
         }
         showToast('មិនអាចទាញយកទិន្នន័យបទចម្រៀងបានទេ', 'error');
     });
@@ -566,6 +574,10 @@ function switchTab(tabName, returnTab = tabName) {
         }
     } else {
         songsReturnTab = null;
+    }
+
+    if (typeof window.cancelPullToRefresh === 'function') {
+        window.cancelPullToRefresh();
     }
 
     document.querySelectorAll('.app-view').forEach(el => el.classList.remove('active'));
@@ -739,11 +751,25 @@ function loadSongsFromIndexedDB() {
     });
 }
 
-async function fetchAllSongsSilently(source = 'default') {
+async function fetchAllSongsSilently(source = 'default', refreshViewId = null) {
+    const isScopedRefresh = refreshViewId === 'viewHome' || refreshViewId === 'viewSongs';
+    const isRefreshViewStillActive = () => {
+        if (!isScopedRefresh) return true;
+        const view = document.getElementById(refreshViewId);
+        return Boolean(view && view.classList.contains('active'));
+    };
+    const renderRefreshedView = () => {
+        if (!isScopedRefresh || !isRefreshViewStillActive()) return;
+        if (refreshViewId === 'viewHome') renderHomeView();
+        else renderSongs();
+    };
+
     songsLoadError = false;
     isDataLoaded = songsList.length > 0;
-    renderHomeView();
-    renderSongsListOnly();
+    if (!isScopedRefresh) {
+        renderHomeView();
+        renderSongsListOnly();
+    }
     try {
         const query = db.collection("songs").orderBy("createdAt", "desc");
         const snapshot = source === 'server'
@@ -764,10 +790,14 @@ async function fetchAllSongsSilently(source = 'default') {
         if (!snapshot.metadata.fromCache) {
             firestoreReachable = true;
             localStorage.setItem('songs_last_synced_at', String(Date.now()));
-            updateOnlineStatus();
+            if (!isScopedRefresh || isRefreshViewStillActive()) updateOnlineStatus();
         }
-        renderSongs();
-        renderHomeView();
+        if (isScopedRefresh) {
+            renderRefreshedView();
+        } else {
+            renderSongs();
+            renderHomeView();
+        }
         updateTotalSongCount();
         saveSongsToIndexedDB(songsList);
         checkNewSongsNotification();
@@ -775,15 +805,27 @@ async function fetchAllSongsSilently(source = 'default') {
     } catch (err) {
         console.error("Firebase Songs Fetch Error:", err);
         firestoreReachable = false;
-        updateOnlineStatus();
+        if (!isScopedRefresh || isRefreshViewStillActive()) updateOnlineStatus();
         songsLoadError = true;
         isDataLoaded = true;
-        renderHomeView();
-        const grid = document.getElementById('songGrid');
-        if (grid && songsList.length === 0) {
-            renderSongsLoadError(grid);
-        } else if (songsList.length > 0) {
-            renderSongs();
+        if (isScopedRefresh) {
+            if (isRefreshViewStillActive()) {
+                if (refreshViewId === 'viewHome') {
+                    renderHomeView();
+                } else {
+                    const grid = document.getElementById('songGrid');
+                    if (grid && songsList.length === 0) renderSongsLoadError(grid);
+                    else if (songsList.length > 0) renderSongs();
+                }
+            }
+        } else {
+            renderHomeView();
+            const grid = document.getElementById('songGrid');
+            if (grid && songsList.length === 0) {
+                renderSongsLoadError(grid);
+            } else if (songsList.length > 0) {
+                renderSongs();
+            }
         }
         return false;
     }
@@ -2006,7 +2048,14 @@ function toggleFavorite(songId, event) {
     localStorage.setItem('user_playlists', JSON.stringify(playlists)); 
     syncPlaylistsToCloud();
     updateDesktopSidebarCounts();
-    renderSongsListOnly();
+    const activeView = document.querySelector('.app-view.active');
+    if (activeView && activeView.id === 'viewHome') {
+        renderHomeView();
+    } else if (activeView && activeView.id === 'viewSongs' && currentFilterType === 'PLAYLIST' && currentFilterValue === 'Favorite') {
+        renderSongs();
+    } else {
+        renderSongsListOnly();
+    }
 }
 
 function openModal(modalId) { 
@@ -2024,9 +2073,9 @@ function openPlaylistChooserModal(songId) {
     document.getElementById('playlistTargetSongId').value = songId;
     
     const listContainer = document.getElementById('existingPlaylistsList');
-    const keys = Object.keys(playlists);
-    if(keys.length === 0) listContainer.innerHTML = '<div style="font-size:0.75rem; color:var(--text-muted);">គ្មាន Playlist ស្រាប់ទេ</div>';
-    else listContainer.innerHTML = keys.map(p => `<button type="button" onclick="addSongToPlaylist('${p}')" style="display:flex; justify-content:space-between; align-items:center; width:100%; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); padding:10px; font-size:0.85rem; margin-bottom: 6px;"><span>📂 ${escapeHtml(p)}</span><i class="fa-solid fa-plus"></i></button>`).join('');
+    const customPlaylists = Object.keys(playlists).filter(name => name !== 'Favorite');
+    if (customPlaylists.length === 0) listContainer.innerHTML = '<div style="font-size:0.75rem; color:var(--text-muted);">គ្មាន Playlist ស្រាប់ទេ</div>';
+    else listContainer.innerHTML = customPlaylists.map(p => `<button type="button" onclick="addSongToPlaylist('${p}')" style="display:flex; justify-content:space-between; align-items:center; width:100%; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); padding:10px; font-size:0.85rem; margin-bottom: 6px;"><span>📂 ${escapeHtml(p)}</span><i class="fa-solid fa-plus"></i></button>`).join('');
     
     const setlistContainer = document.getElementById('adminSetlistContainer');
     if (isEditor) {
@@ -2066,6 +2115,11 @@ async function addSongToSetlist(weekName) {
 }
 
 function addSongToPlaylist(playlistName) {
+    if (playlistName === 'Favorite') {
+        showToast('សូមចុចបេះដូង ដើម្បីបន្ថែមបទទៅ Favorite', 'info');
+        closeModal('playlistModal');
+        return;
+    }
     const songId = document.getElementById('playlistTargetSongId').value;
     if (!playlists[playlistName]) playlists[playlistName] = [];
     if (!playlists[playlistName].includes(songId)) { 
@@ -2080,6 +2134,10 @@ function addSongToPlaylist(playlistName) {
 function saveNewPlaylist() {
     const input = document.getElementById('newPlaylistName'); const songId = document.getElementById('playlistTargetSongId').value; const name = input.value.trim();
     if (!name) return;
+    if (name === 'Favorite') {
+        showToast('ឈ្មោះ Favorite សម្រាប់ប៊ូតុងបេះដូងប៉ុណ្ណោះ', 'warning');
+        return;
+    }
     if (!playlists[name]) { 
         playlists[name] = songId ? [songId] : []; 
         localStorage.setItem('user_playlists', JSON.stringify(playlists)); 
