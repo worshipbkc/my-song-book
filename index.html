@@ -2,7 +2,7 @@
 <html lang="km">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>ចម្រៀងសរសើរដំកើងព្រះ</title>
 
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -310,7 +310,7 @@
                 </div>
             </div>
 
-            <div class="settings-section-title">ទាញយកទិន្នន័យ OFFline</div>
+            <div class="settings-section-title">រក្សាទុកប្រើក្រៅបណ្ដាញ</div>
             <div class="settings-card">
                 <div class="offline-storage-summary" id="offlineStorageSummary" aria-live="polite">
                     <i class="fa-solid fa-hard-drive"></i>
@@ -319,9 +319,10 @@
                         <span id="offlineStorageDetail">ទិន្នន័យដែលបានរក្សាទុកលើឧបករណ៍</span>
                     </div>
                 </div>
+                <p class="offline-scope-note">រក្សាទុកព័ត៌មានបទ និងរូបភាពប៉ុណ្ណោះ (មិនរួមបញ្ចូលសំឡេង)</p>
                 <button class="settings-item" id="fetchAllBtn" onclick="fetchAllSongsWithProgress()">
                     <div class="settings-item-left">
-                        <i class="fa-solid fa-cloud-arrow-down" id="fetchIcon"></i> ទាញយកទិន្នន័យ (Offline)
+                        <i class="fa-solid fa-cloud-arrow-down" id="fetchIcon"></i> រក្សាទុកព័ត៌មាន និងរូបភាពសម្រាប់ Offline
                     </div>
                     <span class="settings-badge-count" id="progressPercent" style="background: var(--primary); display: none;">0%</span>
                 </button>
@@ -893,11 +894,14 @@
     </div>
 </div>
 <script src="language.js"></script>
-<script src="ui-features.js?v=20261218f"></script>
+<script src="ui-features.js?v=20261219a"></script>
 <script src="player.js?v=20261215b"></script>
 <script src="tuner.js"></script>
 <script src="admin.js"></script>
-<script src="app.js?v=20261218g"></script>
+<script src="app-storage.js?v=20261219a"></script>
+<script src="app-settings.js?v=20261219a"></script>
+<script src="app-search.js?v=20261219d"></script>
+<script src="app.js?v=20261219d"></script>
 
 <div class="app-view" id="viewTuner">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-top: 5px;">

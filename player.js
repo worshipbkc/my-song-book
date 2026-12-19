@@ -141,25 +141,27 @@ function playFloatingAudio(songId, event, preserveQueue = false) {
     updateUpNextCount();
     const upNextOverlay = document.getElementById('upNextOverlay');
     if (upNextOverlay && upNextOverlay.classList.contains('active')) renderUpNextQueue();
-    if (!song.mediaUrl) {
-        showToast('បទចម្រៀងនេះមិនទាន់មានតំណសំឡេងទេ', 'warning');
+    const mediaUrl = safeHttpUrl(song.mediaUrl);
+    if (!mediaUrl) {
+        showToast(song.mediaUrl ? 'តំណសំឡេងមិនត្រឹមត្រូវ' : 'បទចម្រៀងនេះមិនទាន់មានតំណសំឡេងទេ', 'warning');
         return;
     }
 
     const audio = document.getElementById('audioElement');
-    const ytId = extractYouTubeID(song.mediaUrl);
+    const ytId = extractYouTubeID(mediaUrl);
+    const coverUrl = safeImageUrl(song.imageUrl) || 'https://via.placeholder.com/512/2563eb/ffffff?text=Worship';
     
     const miniTitle = document.getElementById('miniPlayerTitle');
     if (miniTitle) miniTitle.innerText = song.title || 'Unknown';
     const miniCover = document.getElementById('miniPlayerCover');
-    if (miniCover) miniCover.src = (song.imageUrl && song.imageUrl.length > 10) ? song.imageUrl : 'https://via.placeholder.com/150/2563eb/ffffff?text=Worship';
+    if (miniCover) miniCover.src = coverUrl;
     
     const fullTitle = document.getElementById('fullPlayerTitle');
     if (fullTitle) fullTitle.innerText = song.title || 'Unknown';
     const fullArtist = document.getElementById('fullPlayerArtist');
     if (fullArtist) fullArtist.innerText = song.artist || 'Unknown Artist';
     const fullCover = document.getElementById('fullPlayerCover');
-    if (fullCover) fullCover.src = (song.imageUrl && song.imageUrl.length > 10) ? song.imageUrl : 'https://via.placeholder.com/600/2563eb/ffffff?text=Worship';
+    if (fullCover) fullCover.src = coverUrl;
 
     const miniPlayer = document.getElementById('appleMiniPlayer');
     if (miniPlayer) miniPlayer.classList.add('active');
@@ -171,7 +173,7 @@ function playFloatingAudio(songId, event, preserveQueue = false) {
             artist: song.artist || 'Unknown Artist',
             album: song.album || 'ចម្រៀងសរសើរដំកើងព្រះ',
             artwork: [
-                { src: (song.imageUrl && song.imageUrl.length > 10) ? song.imageUrl : 'https://via.placeholder.com/512/2563eb/ffffff?text=Worship', sizes: '512x512', type: 'image/jpeg' }
+                { src: coverUrl, sizes: '512x512', type: 'image/jpeg' }
             ]
         });
         navigator.mediaSession.setActionHandler('play', () => toggleApplePlayPause());
@@ -207,7 +209,7 @@ function playFloatingAudio(songId, event, preserveQueue = false) {
         if (isYoutubeReady && ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); 
         
         if(audio) {
-            audio.src = song.mediaUrl;
+            audio.src = mediaUrl;
             applyPlaybackSpeed();
             playHtmlAudio(audio, song.id);
         }

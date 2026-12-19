@@ -35,7 +35,7 @@ let isAdmin = false;
 let firestoreReachable = null;
 let songsList = [];          
 let customAlbums = ['ទំនុកដំកើង', 'ទំនុកខ្មែរបរិសុទ្ធ'];
-let playlists = JSON.parse(localStorage.getItem('user_playlists') || '{}');
+let playlists = readStoredJson('user_playlists', {}, isStoredPlaylistMap);
 let globalSetlists = {};
 let hasCheckedMonthlySetlists = false;
 
@@ -178,7 +178,8 @@ function showToast(message, type = 'info') {
     if (type === 'error') icon = 'fa-circle-xmark';
     if (type === 'warning') icon = 'fa-triangle-exclamation';
     
-    toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${message}</span>`;
+    toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span></span>`;
+    toast.querySelector('span').textContent = String(message);
     container.appendChild(toast);
     
     setTimeout(() => toast.classList.add('show'), 10);
@@ -879,9 +880,8 @@ async function fetchAllSongsWithProgress() {
             songsList.push(song);
 
             // ប្រមូល URL រូបភាពសម្រាប់ទាញយកទុក (មិនខ្វល់ពី Audio ទេ)
-            if (song.imageUrl && song.imageUrl.startsWith('http')) {
-                imageUrlsToCache.push(song.imageUrl);
-            }
+            const imageUrl = safeHttpUrl(song.imageUrl);
+            if (imageUrl) imageUrlsToCache.push(imageUrl);
         });
 
         // ២. រក្សាទុកអត្ថបទចូល IndexedDB
@@ -960,11 +960,14 @@ function listenToAuth() {
             db.collection("users").doc(user.uid).get().then((doc) => {
                 if (doc.exists) { 
                     const userData = doc.data(); 
-                    if (userData.playlists) {
+                    if (userData.playlists && isStoredPlaylistMap(userData.playlists)) {
                         playlists = Object.assign({}, playlists, userData.playlists);
-                        localStorage.setItem('user_playlists', JSON.stringify(playlists));
+                        writeStoredJson('user_playlists', playlists);
                         renderPlaylistsView();
                         renderSongsListOnly();
+                    } else if (userData.playlists) {
+                        console.error('Ignoring invalid cloud playlist data for the signed-in user.');
+                        showToast('ទិន្នន័យ Playlist លើ Cloud មិនត្រឹមត្រូវទេ', 'warning');
                     } else {
                         syncPlaylistsToCloud();
                     }
@@ -1008,7 +1011,7 @@ function listenToAlbums() {
 }
 
 function populateAlbumDropdowns() {
-    const options = customAlbums.map(a => `<option value="${a}">${a}</option>`).join('');
+    const options = customAlbums.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
     ['songAlbumSelect', 'batchAlbumSelect', 'editSongAlbumSelect'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.innerHTML = options;
@@ -1016,28 +1019,32 @@ function populateAlbumDropdowns() {
 }
 
 function getSongCover(song) {
-    if (song && song.imageUrl && song.imageUrl.length > 10) return song.imageUrl;
+    if (song) {
+        const imageUrl = safeImageUrl(song.imageUrl);
+        if (imageUrl) return imageUrl;
+    }
     return 'https://via.placeholder.com/600x800?text=Song';
 }
 
 function getRecentHistorySongs(limit = 6) {
-    const ids = JSON.parse(localStorage.getItem('recent_history') || '[]');
+    const ids = readStoredJson('recent_history', [], isStoredStringArray);
     const ordered = ids.map(id => songsList.find(s => s.id === id)).filter(Boolean);
     return ordered.slice(0, limit);
 }
 
 function recordSongInRecentHistory(songId) {
-    let history = JSON.parse(localStorage.getItem('recent_history') || '[]');
+    let history = readStoredJson('recent_history', [], isStoredStringArray);
     history = history.filter(id => id !== songId);
     history.unshift(songId);
     if (history.length > 15) history.pop();
-    localStorage.setItem('recent_history', JSON.stringify(history));
+    writeStoredJson('recent_history', history);
     renderHomeView();
 }
 
 function getCardThumbnailHTML(song, isSmall = false) {
-    if (song && song.imageUrl && song.imageUrl.length > 10) {
-        return `<img src="${song.imageUrl}" alt="" loading="lazy">`;
+    const imageUrl = song ? safeImageUrl(song.imageUrl) : '';
+    if (imageUrl) {
+        return `<img src="${escapeHtml(imageUrl)}" alt="" loading="lazy">`;
     } else if (song && song.lyrics) {
         if (isSmall) {
             return `<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg, var(--primary), #4f46e5); color:white; font-size:1.2rem;"><i class="fa-solid fa-music"></i></div>`;
@@ -1146,14 +1153,15 @@ function renderHomeView() {
         const christmasSongs = songsList.filter(isChristmasSong).slice(0, 6);
         christmasList.innerHTML = christmasSongs.length
             ? christmasSongs.map(song => {
-                const coverHtml = song.imageUrl && song.imageUrl.length > 10
-                    ? `<img src="${escapeHtml(song.imageUrl)}" alt="${escapeHtml(song.title || 'បទចម្រៀង')}" loading="lazy">`
+                const imageUrl = safeImageUrl(song.imageUrl);
+                const coverHtml = imageUrl
+                    ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(song.title || 'បទចម្រៀង')}" loading="lazy">`
                     : '<div class="fallback-cover"><i class="fa-solid fa-music"></i></div>';
                 return `
-                <div class="modern-square-card" onclick="openFullScreenModal('${song.id}')">
+                <div class="modern-square-card" onclick="openFullScreenModal('${escapeHtml(song.id)}')">
                     <div class="modern-card-img-wrapper square">
                         ${coverHtml}
-                        <button class="modern-play-btn" onclick="playFloatingAudio('${song.id}', event)" aria-label="ចាក់ ${escapeHtml(song.title || 'បទចម្រៀង')}"><i class="fa-solid fa-play"></i></button>
+                        <button class="modern-play-btn" onclick="playFloatingAudio('${escapeHtml(song.id)}', event)" aria-label="ចាក់ ${escapeHtml(song.title || 'បទចម្រៀង')}"><i class="fa-solid fa-play"></i></button>
                     </div>
                     <div class="modern-card-info">
                         <div class="modern-card-text">
@@ -1180,24 +1188,25 @@ function renderHomeView() {
             continueList.innerHTML = history.map(song => {
             const inFav = (playlists['Favorite'] || []).includes(song.id);
             let coverHtml = '';
-            if (song.imageUrl && song.imageUrl.length > 10) {
-                coverHtml = `<img src="${song.imageUrl}" alt="${escapeHtml(song.title)}" loading="lazy">`;
+            const imageUrl = safeImageUrl(song.imageUrl);
+            if (imageUrl) {
+                coverHtml = `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(song.title)}" loading="lazy">`;
             } else {
                 coverHtml = `<div class="fallback-cover"><i class="fa-solid fa-music"></i></div>`;
             }
             return `
-            <div class="modern-landscape-card" onclick="openFullScreenModal('${song.id}')">
+            <div class="modern-landscape-card" onclick="openFullScreenModal('${escapeHtml(song.id)}')">
                 <div class="modern-card-img-wrapper landscape">
                     ${coverHtml}
                     <!-- ប៊ូតុង Play តូចនៅមុំខាងឆ្វេង -->
-                    <button class="modern-play-btn" onclick="playFloatingAudio('${song.id}', event)"><i class="fa-solid fa-play"></i></button>
+                    <button class="modern-play-btn" onclick="playFloatingAudio('${escapeHtml(song.id)}', event)"><i class="fa-solid fa-play"></i></button>
                 </div>
                 <div class="modern-card-info">
                     <div class="modern-card-text">
                         <strong>${escapeHtml(song.title || 'បទចម្រៀង')}</strong>
                         <span>${escapeHtml(song.artist || 'មិនស្គាល់')}</span>
                     </div>
-                    <button class="modern-heart-btn ${inFav ? 'active' : ''}" onclick="toggleFavorite('${song.id}', event)">
+                    <button class="modern-heart-btn ${inFav ? 'active' : ''}" onclick="toggleFavorite('${escapeHtml(song.id)}', event)">
                         <i class="${inFav ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
                     </button>
                 </div>
@@ -1231,17 +1240,17 @@ function renderHomeView() {
             const hasSongs = count > 0;
             const imgUrl = genericImages[index % genericImages.length];
             return `
-            <div class="modern-square-card ${hasSongs ? '' : 'is-empty'}" ${hasSongs ? `onclick="filterBySetlist('${week}')"` : ''}>
+            <div class="modern-square-card ${hasSongs ? '' : 'is-empty'}" data-setlist-week="${escapeHtml(week)}" ${hasSongs ? 'onclick="filterBySetlist(this.dataset.setlistWeek)"' : ''}>
                 <div class="modern-card-img-wrapper square">
-                    <img src="${imgUrl}" alt="${week}" loading="lazy">
+                    <img src="${imgUrl}" alt="${escapeHtml(week)}" loading="lazy">
                     <div class="modern-play-btn"><i class="fa-solid ${hasSongs ? 'fa-list' : 'fa-calendar-minus'}"></i></div>
                 </div>
                 <div class="modern-card-info">
                     <div class="modern-card-text">
-                        <strong>${week}</strong>
+                        <strong>${escapeHtml(week)}</strong>
                         <span>${hasSongs ? `${count} បទចម្រៀង` : 'មិនទាន់មានបទ'}</span>
                     </div>
-                    ${hasSongs ? `<button class="modern-heart-btn" onclick="event.stopPropagation(); filterBySetlist('${week}')" aria-label="មើល ${week}"><i class="fa-solid fa-arrow-right"></i></button>` : ''}
+                    ${hasSongs ? `<button class="modern-heart-btn" onclick="event.stopPropagation(); filterBySetlist(this.closest('.modern-square-card').dataset.setlistWeek)" aria-label="មើល ${escapeHtml(week)}"><i class="fa-solid fa-arrow-right"></i></button>` : ''}
                 </div>
             </div>`;
         }).join('');
@@ -1325,7 +1334,7 @@ async function handleDrop(e, targetSongId) {
             if (fromIdx > -1 && toIdx > -1) {
                 list.splice(fromIdx, 1);
                 list.splice(toIdx, 0, dragSrcId);
-                localStorage.setItem('user_playlists', JSON.stringify(playlists));
+                writeStoredJson('user_playlists', playlists);
                 vibratePhone(50);
                 syncPlaylistsToCloud();
                 renderSongs();
@@ -1362,253 +1371,6 @@ function toggleSongMenu(event, songId) {
     });
     const menu = document.getElementById(`dropdown-${songId}`);
     if(menu) menu.classList.toggle('show');
-}
-
-function highlightSearchText(text, query) {
-    if (!query) return escapeHtml(text);
-    const safeText = escapeHtml(text);
-    const safeQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`(${safeQuery})`, 'gi');
-    return safeText.replace(regex, '<span class="highlight">$1</span>');
-}
-
-// ១. Function សម្អាតតួអក្សរ (លុបវង់ក្រចក សញ្ញាខណ្ឌ និងអក្សរលាក់)
-function cleanKhmerChars(text) {
-    if (!text) return '';
-    return text.normalize('NFC')
-               .toLowerCase()
-               // លុប ZWSP, ៊, ៉, វង់ក្រចក () [] {} និងសញ្ញាខណ្ឌផ្សេងៗ
-               .replace(/[\u200B\u200C\u200D\uFEFF\u17CA\u17C9\(\)\[\]\{\}\<\>\-\_\.\,\"\'\“\”\‘\’]/g, '');
-}
-
-// ២. Function សម្រាប់ដំណើរការ Search Dropdown ពេលវាយភ្លាមៗ
-function handleSearchInput() {
-    const input = document.getElementById('searchInput');
-    const clearBtn = document.getElementById('clearSearchBtn');
-    const rawVal = input.value;
-    
-    // កាត់ពាក្យតាមការដកឃ្លា
-    const rawTerms = rawVal.split(/\s+/).filter(t => t.length > 0);
-    const searchTerms = rawTerms.map(t => cleanKhmerChars(t));
-    
-    const dropdown = document.getElementById('searchDropdown');
-
-    if (rawVal.trim().length > 0) clearBtn.style.display = 'flex';
-    else clearBtn.style.display = 'none';
-
-    renderSongs(); 
-
-    if (searchTerms.length === 0) { hideSearchDropdown(); return; }
-
-    // 🔴 កំណត់ទិន្នន័យគោលសម្រាប់ស្វែងរក (បើកំពុងបើក Album យកតែបទក្នុង Album នោះមកបង្ហាញ)
-    let sourceList = songsList;
-    if (currentFilterType === 'ALBUM') {
-        sourceList = songsList.filter(s => s.album === currentFilterValue);
-    }
-
-    let matches = sourceList.filter(s => {
-        const fullText = cleanKhmerChars((s.title || '') + ' ' + (s.artist || ''))
-                         .replace(/\s+/g, ''); // លុប Space ចេញពីទិន្នន័យដើម
-        return searchTerms.every(term => fullText.includes(term.replace(/\s+/g, '')));
-    });
-
-    const exactSearchStr = cleanKhmerChars(rawVal).replace(/\s+/g, '');
-    matches.sort((a, b) => {
-        const aTitle = cleanKhmerChars(a.title).replace(/\s+/g, '');
-        const bTitle = cleanKhmerChars(b.title).replace(/\s+/g, '');
-        
-        if (aTitle === exactSearchStr && bTitle !== exactSearchStr) return -1;
-        if (bTitle === exactSearchStr && aTitle !== exactSearchStr) return 1;
-        if (aTitle.startsWith(exactSearchStr) && !bTitle.startsWith(exactSearchStr)) return -1;
-        if (bTitle.startsWith(exactSearchStr) && !aTitle.startsWith(exactSearchStr)) return 1;
-        return 0;
-    });
-
-    matches = matches.slice(0, 15);
-
-    if (matches.length > 0) {
-        dropdown.innerHTML = matches.map(s => `
-            <div class="search-dropdown-item" onclick="selectSearchDropdownItem('${s.id}')">
-                <div>
-                    <div class="search-dropdown-title">${escapeHtml(s.title)}</div>
-                    <div class="search-dropdown-artist">🎤 ${escapeHtml(s.artist || 'មិនស្គាល់')}</div>
-                </div>
-                <i class="fa-solid fa-chevron-right" style="font-size: 0.7rem; color: var(--text-muted);"></i>
-            </div>
-        `).join('');
-        dropdown.style.display = 'block';
-    } else {
-        dropdown.innerHTML = '<div class="search-dropdown-item" style="color:var(--text-muted);">រកមិនឃើញចម្រៀងឡើយ</div>';
-        dropdown.style.display = 'block';
-    }
-}
-
-// ៣. Function សម្រាប់ Update Grid ខាងក្រោម
-function renderSongs() {
-    const rawVal = document.getElementById('searchInput').value;
-    const rawTerms = rawVal.split(/\s+/).filter(t => t.length > 0);
-    const searchTerms = rawTerms.map(t => cleanKhmerChars(t));
-    
-    let filtered = [];
-    
-    if (currentFilterType === 'PLAYLIST') {
-        const pList = playlists[currentFilterValue] || [];
-        filtered = pList.map(id => songsList.find(s => s.id === id)).filter(s => s);
-    } else if (currentFilterType === 'SETLIST') {
-        const pList = globalSetlists[currentFilterValue] || [];
-        filtered = pList.map(id => songsList.find(s => s.id === id)).filter(s => s);
-    } else if (currentFilterType === 'CHRISTMAS') {
-        filtered = songsList.filter(isChristmasSong);
-    } else if (currentFilterType === 'RECENT') {
-        filtered = [...songsList].sort((a, b) => {
-            return compareSongsByCreatedAtDescending(a, b);
-        });
-    } else if (currentFilterType === 'HISTORY') { 
-        const historyIds = JSON.parse(localStorage.getItem('recent_history') || '[]');
-        filtered = historyIds.map(id => songsList.find(s => s.id === id)).filter(s => s);
-    } else {
-        filtered = [...songsList];
-    }
-
-    currentFilteredSongs = filtered.filter(song => {
-        const safeTitle = cleanKhmerChars(song.title || '');
-        const safeArtist = cleanKhmerChars(song.artist || '');
-        const safeAlbum = cleanKhmerChars(song.album || '');
-        const safeKey = cleanKhmerChars(song.songKey || '');
-        
-        const fullString = `${safeTitle}${safeArtist}${safeAlbum}${safeKey}`.replace(/\s+/g, '');
-        
-        const matchSearch = searchTerms.every(term => fullString.includes(term.replace(/\s+/g, '')));
-
-        let matchFilter = true;
-        if (currentFilterType === 'ALBUM') matchFilter = song.album === currentFilterValue;
-        else if (currentFilterType === 'CHRISTMAS') matchFilter = isChristmasSong(song);
-        
-        return matchSearch && matchFilter;
-    });
-
-    if (searchTerms.length > 0) {
-        const exactSearchStr = cleanKhmerChars(rawVal).replace(/\s+/g, '');
-        currentFilteredSongs.sort((a, b) => {
-            const aTitle = cleanKhmerChars(a.title).replace(/\s+/g, '');
-            const bTitle = cleanKhmerChars(b.title).replace(/\s+/g, '');
-            
-            if (aTitle === exactSearchStr && bTitle !== exactSearchStr) return -1;
-            if (bTitle === exactSearchStr && aTitle !== exactSearchStr) return 1;
-            if (aTitle.startsWith(exactSearchStr) && !bTitle.startsWith(exactSearchStr)) return -1;
-            if (bTitle.startsWith(exactSearchStr) && !aTitle.startsWith(exactSearchStr)) return 1;
-            return 0;
-        });
-    }
-
-    displayedItemCount = 20;
-    
-    const dragInfo = document.getElementById('playlistDragInfo');
-    const shareBtn = document.getElementById('sharePlaylistBtn');
-
-    if (currentFilterType === 'PLAYLIST' && currentFilterValue !== 'Favorite') {
-        if (dragInfo) dragInfo.style.display = 'block';
-        if (shareBtn) shareBtn.style.display = 'inline-flex'; 
-    } else if (currentFilterType === 'SETLIST') {
-        if (dragInfo) dragInfo.style.display = isEditor ? 'block' : 'none'; 
-        if (shareBtn) shareBtn.style.display = 'inline-flex'; 
-    } else {
-        if (dragInfo) dragInfo.style.display = 'none';
-        if (shareBtn) shareBtn.style.display = 'none';
-    }
-    const searchBtn = document.getElementById('searchSongBtn');
-
-   // ថែមលក្ខខណ្ឌ currentFilterType === 'SETLIST' បញ្ចូល
-    if (currentFilterType === 'PLAYLIST' || currentFilterType === 'SETLIST') {
-        // លាក់ប៊ូតុងពេលចូល Playlist, Favorite ឬ Setlist
-        if (searchBtn) searchBtn.style.display = 'none';
-    } else {
-        // បង្ហាញប៊ូតុងវិញពេលនៅទំព័រផ្សេងៗ (ឧ. Home, Songs, Albums)
-        if (searchBtn) searchBtn.style.display = 'inline-block';
-    }
-
-
-    renderSongsListOnly();
-    if (songsList.length > 0) updateTotalSongCount();
-}
-
-
-function clearSearchInput() {
-    const input = document.getElementById('searchInput');
-    const clearBtn = document.getElementById('clearSearchBtn');
-    input.value = ''; clearBtn.style.display = 'none';
-    hideSearchDropdown(); renderSongs(); input.focus();
-}
-
-function hideSearchDropdown() { const dropdown = document.getElementById('searchDropdown'); if (dropdown) dropdown.style.display = 'none'; }
-
-function selectSearchDropdownItem(songId) { 
-    const song = songsList.find(s => s.id === songId);
-    if (song) {
-        const searchInput = document.getElementById('searchInput');
-        
-        // ១. បញ្ចូលចំណងជើងទៅក្នុងប្រអប់ Search
-        searchInput.value = song.title;
-        
-        // ២. បង្ហាញប៊ូតុងលុប (ខ្វែង)
-        document.getElementById('clearSearchBtn').style.display = 'flex';
-        
-        // ៣. ទាញទិន្នន័យបង្ហាញតែបទដែលបានជ្រើសរើសនៅ Grid ខាងក្រោម
-        renderSongs();
-        
-        // ៤. បង្ខំឱ្យបិទផ្ទាំងបញ្ជី Dropdown កុំឱ្យបាំងអេក្រង់
-        hideSearchDropdown();
-        
-        // ៥. ទម្លាក់ក្តារចុច (Keyboard) ទៅវិញដោយស្វ័យប្រវត្តិ
-        searchInput.blur();
-    }
-}
-
-function resetFilters(shouldRender = true) {
-    document.getElementById('searchInput').value = '';
-    document.getElementById('clearSearchBtn').style.display = 'none';
-
-    currentFilterType = 'ALL'; currentFilterValue = 'ALL';
-    document.getElementById('sectionTitleText').innerText = "បទចម្រៀងទាំងអស់";
-    document.getElementById('currentAlbumSubtitle').innerHTML = `Khmer Christian Worship Songs`;
-    toggleFilterUI(false);
-    if (shouldRender) renderSongs();
-}
-
-function filterByAlbum(albumName) {
-    document.getElementById('searchInput').value = '';
-    document.getElementById('clearSearchBtn').style.display = 'none';
-
-    currentFilterType = 'ALBUM'; currentFilterValue = albumName; switchTab('songs', 'albums');
-    document.getElementById('sectionTitleText').innerHTML = escapeHtml(albumName);
-    document.getElementById('currentAlbumSubtitle').innerHTML = '';
-    toggleFilterUI(true);
-    renderSongs();
-}
-
-function filterBySetlist(weekName) {
-    document.getElementById('searchInput').value = '';
-    document.getElementById('clearSearchBtn').style.display = 'none';
-
-    currentFilterType = 'SETLIST'; currentFilterValue = weekName; switchTab('songs', 'home');
-    document.getElementById('sectionTitleText').innerHTML = '📅 ' + escapeHtml(weekName);
-    document.getElementById('currentAlbumSubtitle').innerHTML = 'Public Setlist';
-    toggleFilterUI(true);
-    renderSongs();
-}
-
-function filterByPlaylist(playlistName) {
-    document.getElementById('searchInput').value = '';
-    document.getElementById('clearSearchBtn').style.display = 'none';
-
-    currentFilterType = 'PLAYLIST'; currentFilterValue = playlistName;
-    const returnTab = songsReturnTab || (playlistName === 'Favorite' ? 'home' : 'playlists');
-    switchTab('songs', returnTab);
-    const icon = playlistName === 'Favorite' ? '❤️ ' : '';
-    document.getElementById('sectionTitleText').innerHTML = icon + escapeHtml(playlistName);
-    document.getElementById('currentAlbumSubtitle').innerHTML = '';
-    toggleFilterUI(true);
-    renderSongs();
 }
 
 function renderAlbumsView() {
@@ -1673,8 +1435,8 @@ function renderPlaylistsView() {
         const count = (playlists[pName] || []).length;
         
         return `
-            <div class="folder-card" onclick="filterByPlaylist('${escapeHtml(pName)}')">
-                <button class="folder-delete-btn" onclick="deletePlaylist(event, '${escapeHtml(pName)}')"><i class="fa-solid fa-trash"></i></button>
+            <div class="folder-card" data-playlist-name="${escapeHtml(pName)}" onclick="filterByPlaylist(this.dataset.playlistName)">
+                <button class="folder-delete-btn" onclick="deletePlaylist(event, this.parentElement.dataset.playlistName)"><i class="fa-solid fa-trash"></i></button>
                 <div class="folder-icon-wrapper">
                     <i class="fa-solid fa-list-ul"></i>
                 </div>
@@ -1693,7 +1455,7 @@ function renderSettingsView() {
     if (currentUser) {
         accountContainer.innerHTML = `
             <div style="display:flex; align-items:center; gap:12px; padding: 14px 16px;">
-                <img src="${currentUser.photoURL || 'https://via.placeholder.com/100'}" style="width:50px; height:50px; border-radius:50%; object-fit:cover; border:2px solid var(--primary);" alt="User">
+                <img src="${escapeHtml(safeImageUrl(currentUser.photoURL) || 'https://via.placeholder.com/100')}" style="width:50px; height:50px; border-radius:50%; object-fit:cover; border:2px solid var(--primary);" alt="User">
                 <div>
                     <div style="font-size:0.95rem; font-weight:700; color:var(--text);">${escapeHtml(currentUser.displayName || 'អ្នកប្រើប្រាស់')}</div>
                     <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(currentUser.email || '')}</div>
@@ -1722,7 +1484,7 @@ function renderSettingsView() {
     if (songsList && songsList.length > 0) {
         const latestSongs = songsList.slice(0, 10);
         notifContainer.innerHTML = latestSongs.map(song => `
-            <div class="settings-item" onclick="openFullScreenModal('${song.id}')">
+            <div class="settings-item" onclick="openFullScreenModal('${escapeHtml(song.id)}')">
                 <div class="settings-item-left">
                     <i class="fa-solid fa-music" style="color: var(--primary);"></i>
                     <div>
@@ -2045,7 +1807,7 @@ function toggleFavorite(songId, event) {
     if (!playlists['Favorite']) playlists['Favorite'] = [];
     const index = playlists['Favorite'].indexOf(songId);
     if (index === -1) playlists['Favorite'].push(songId); else playlists['Favorite'].splice(index, 1);
-    localStorage.setItem('user_playlists', JSON.stringify(playlists)); 
+    writeStoredJson('user_playlists', playlists);
     syncPlaylistsToCloud();
     updateDesktopSidebarCounts();
     const activeView = document.querySelector('.app-view.active');
@@ -2097,12 +1859,12 @@ function openPlaylistChooserModal(songId) {
     const listContainer = document.getElementById('existingPlaylistsList');
     const customPlaylists = Object.keys(playlists).filter(name => name !== 'Favorite');
     if (customPlaylists.length === 0) listContainer.innerHTML = '<div style="font-size:0.75rem; color:var(--text-muted);">គ្មាន Playlist ស្រាប់ទេ</div>';
-    else listContainer.innerHTML = customPlaylists.map(p => `<button type="button" onclick="addSongToPlaylist('${p}')" style="display:flex; justify-content:space-between; align-items:center; width:100%; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); padding:10px; font-size:0.85rem; margin-bottom: 6px;"><span>📂 ${escapeHtml(p)}</span><i class="fa-solid fa-plus"></i></button>`).join('');
+    else listContainer.innerHTML = customPlaylists.map(p => `<button type="button" data-playlist-name="${escapeHtml(p)}" onclick="addSongToPlaylist(this.dataset.playlistName)" style="display:flex; justify-content:space-between; align-items:center; width:100%; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); padding:10px; font-size:0.85rem; margin-bottom: 6px;"><span>📂 ${escapeHtml(p)}</span><i class="fa-solid fa-plus"></i></button>`).join('');
     
     const setlistContainer = document.getElementById('adminSetlistContainer');
     if (isEditor) {
         const sKeys = getSortedSetlistNames(globalSetlists);
-        let sHtml = sKeys.map(w => `<button type="button" onclick="addSongToSetlist('${w}')" style="display:flex; justify-content:space-between; align-items:center; width:100%; border:1px solid var(--primary); border-radius:8px; background:rgba(37,99,235,0.05); color:var(--primary); padding:10px; font-size:0.85rem; font-weight: 600; margin-bottom: 6px;"><span>📅 ${escapeHtml(w)}</span><i class="fa-solid fa-plus"></i></button>`).join('');
+        let sHtml = sKeys.map(w => `<button type="button" data-setlist-week="${escapeHtml(w)}" onclick="addSongToSetlist(this.dataset.setlistWeek)" style="display:flex; justify-content:space-between; align-items:center; width:100%; border:1px solid var(--primary); border-radius:8px; background:rgba(37,99,235,0.05); color:var(--primary); padding:10px; font-size:0.85rem; font-weight: 600; margin-bottom: 6px;"><span>📅 ${escapeHtml(w)}</span><i class="fa-solid fa-plus"></i></button>`).join('');
         document.getElementById('existingSetlistsList').innerHTML = sHtml;
         setlistContainer.style.display = 'block';
     } else {
@@ -2146,7 +1908,7 @@ function addSongToPlaylist(playlistName) {
     if (!playlists[playlistName]) playlists[playlistName] = [];
     if (!playlists[playlistName].includes(songId)) { 
         playlists[playlistName].push(songId); 
-        localStorage.setItem('user_playlists', JSON.stringify(playlists)); 
+        writeStoredJson('user_playlists', playlists);
         syncPlaylistsToCloud();
         showToast('បានបញ្ចូលទៅ Playlist ជោគជ័យ', 'success'); 
     }
@@ -2162,7 +1924,7 @@ function saveNewPlaylist() {
     }
     if (!playlists[name]) { 
         playlists[name] = songId ? [songId] : []; 
-        localStorage.setItem('user_playlists', JSON.stringify(playlists)); 
+        writeStoredJson('user_playlists', playlists);
         syncPlaylistsToCloud();
         input.value = ''; 
         closeModal('playlistModal'); 
@@ -2178,7 +1940,7 @@ function deletePlaylist(event, pName) {
         `តើអ្នកពិតជាចង់លុប Playlist "${pName}" មែនទេ? ទិន្នន័យនេះមិនអាចទាញមកវិញបានទេ។`, 
         () => {
             delete playlists[pName]; 
-            localStorage.setItem('user_playlists', JSON.stringify(playlists)); 
+            writeStoredJson('user_playlists', playlists);
             syncPlaylistsToCloud();
             renderPlaylistsView(); 
             showToast('លុប Playlist រួចរាល់', 'info'); 
@@ -2252,209 +2014,41 @@ async function retryConnection() {
 function handleGoogleLogin() { const provider = new firebase.auth.GoogleAuthProvider(); auth.signInWithPopup(provider); }
 function handleLogout() { auth.signOut(); showToast('បានចាកចេញ', 'info'); }
 
-function toggleDarkModeSetting(el) {
-    el.classList.toggle('active');
-    toggleDarkMode();
+function escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
 }
 
-function toggleDarkMode() {
-    document.body.classList.toggle('dark-mode'); const isDark = document.body.classList.contains('dark-mode');
-    localStorage.setItem('theme_mode', isDark ? 'dark' : 'light');
-    localStorage.setItem('theme_preference', isDark ? 'dark' : 'light');
-    applyStoredTheme();
-}
-
-function applySettingsToggles() {
-    const themePreference = getThemePreference();
-    const themeSelect = document.getElementById('themePreferenceSelect');
-    const backgroundSelect = document.getElementById('backgroundPreferenceSelect');
-    const bannerSelect = document.getElementById('bannerPreferenceSelect');
-
-    const themeToggle = document.getElementById('settingThemeToggle');
-    const wakeToggle = document.getElementById('settingWakeToggle');
-    const playbackSpeedSelect = document.getElementById('settingPlaybackSpeed');
-    const keepScreenAwake = localStorage.getItem('keep_screen_awake') !== 'false';
-    const savedPlaybackSpeed = Number(localStorage.getItem('player_playback_speed')) || 1;
-    if (themeToggle) themeToggle.classList.toggle('active', themePreference === 'dark');
-    if (wakeToggle) {
-        wakeToggle.classList.toggle('active', keepScreenAwake);
-        wakeToggle.setAttribute('aria-checked', keepScreenAwake ? 'true' : 'false');
-    }
-    if (playbackSpeedSelect) playbackSpeedSelect.value = String(savedPlaybackSpeed);
-    if (themeSelect) themeSelect.value = themePreference;
-    if (backgroundSelect) backgroundSelect.value = getBackgroundPreference();
-    if (bannerSelect) bannerSelect.value = getBannerPreference();
-
-    const themeSummary = document.getElementById('themeSettingsSummary');
-    if (themeSummary) {
-        const themeLabels = {
-            auto: 'ស្វ័យប្រវត្តិ',
-            light: 'ពណ៌ស',
-            dark: 'ពណ៌ខ្មៅ',
-            christmas: 'បុណ្យណូអែល'
-        };
-        themeSummary.textContent = themeLabels[themePreference] || themeLabels.auto;
-    }
-
-    if (localStorage.getItem('setting_autoscroll') === 'true') {
-        const scrollToggle = document.getElementById('settingScrollToggle');
-        if (scrollToggle) scrollToggle.classList.add('active');
-    }
-
-}
-
-function toggleKeepScreenAwakeSetting(el) {
-    if (typeof toggleKeepScreenAwake === 'function') toggleKeepScreenAwake();
-    const keepScreenAwake = localStorage.getItem('keep_screen_awake') !== 'false';
-    if (el) {
-        el.classList.toggle('active', keepScreenAwake);
-        el.setAttribute('aria-checked', keepScreenAwake ? 'true' : 'false');
+function safeHttpUrl(value) {
+    if (typeof value !== 'string' || !value.trim()) return '';
+    try {
+        const url = new URL(value.trim(), window.location.href);
+        return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+    } catch (error) {
+        return '';
     }
 }
 
-function setSettingPlaybackSpeed(speed) {
-    if (typeof setPlaybackSpeed === 'function') setPlaybackSpeed(Number(speed));
-    const select = document.getElementById('settingPlaybackSpeed');
-    if (select) select.value = String(Number(speed));
+function safeImageUrl(value) {
+    if (typeof value !== 'string') return '';
+    const imageUrl = value.trim();
+    if (/^data:image\/(?:jpeg|png|gif|webp);base64,/i.test(imageUrl)) return imageUrl;
+    return safeHttpUrl(imageUrl);
 }
 
-function handleSettingsToggleKey(event, setting) {
-    if (!['Enter', ' '].includes(event.key)) return;
-    event.preventDefault();
-    if (setting === 'wake') toggleKeepScreenAwakeSetting(event.currentTarget);
-}
-
-function openThemeSettingsModal() {
-    applySettingsToggles();
-    openModal('themeSettingsModal');
-}
-
-function getThemePreference() {
-    const preference = localStorage.getItem('theme_preference');
-    if (['auto', 'light', 'dark', 'christmas'].includes(preference)) return preference;
-    return localStorage.getItem('theme_mode') === 'dark' ? 'dark' : 'auto';
-}
-
-function getBackgroundPreference() {
-    const preference = localStorage.getItem('background_preference');
-    return ['default', 'warm', 'blue', 'purple'].includes(preference) ? preference : 'default';
-}
-
-function getBannerPreference() {
-    const preference = localStorage.getItem('banner_preference');
-    return ['default', 'christmas', 'worship'].includes(preference) ? preference : 'default';
-}
-
-function applySongCompactMode() {
-    let preference = localStorage.getItem('song_compact_mode');
-    if (preference === null) {
-        const previousPreference = localStorage.getItem('display_style');
-        if (previousPreference !== null) {
-            preference = previousPreference === 'compact' ? 'true' : 'false';
-            localStorage.setItem('song_compact_mode', preference);
-            localStorage.removeItem('display_style');
-        }
+function openSongMedia(button) {
+    const url = button && button.dataset ? safeHttpUrl(button.dataset.mediaUrl) : '';
+    if (!url) {
+        showToast('តំណចម្រៀងមិនត្រឹមត្រូវ', 'warning');
+        return;
     }
-
-    const isCompact = preference === 'true';
-    document.body.classList.toggle('songs-compact', isCompact);
-    const compactToggle = document.getElementById('songCompactToggle');
-    if (compactToggle) {
-        const label = isCompact ? 'បិទ Compact' : 'បើក Compact';
-        compactToggle.setAttribute('aria-pressed', isCompact ? 'true' : 'false');
-        compactToggle.setAttribute('aria-label', label);
-        compactToggle.title = label;
-    }
+    window.open(url, '_blank', 'noopener,noreferrer');
 }
-
-applySongCompactMode();
-
-function toggleSongCompactMode() {
-    const isCompact = localStorage.getItem('song_compact_mode') === 'true';
-    localStorage.setItem('song_compact_mode', isCompact ? 'false' : 'true');
-    applySongCompactMode();
-}
-
-function applyStoredTheme() {
-    const preference = getThemePreference();
-    document.body.classList.toggle('dark-mode', preference === 'dark');
-    applyChristmasSeasonalTheme();
-    applySettingsToggles();
-}
-
-function setThemePreference(preference) {
-    if (!['auto', 'light', 'dark', 'christmas'].includes(preference)) return;
-    localStorage.setItem('theme_preference', preference);
-    localStorage.setItem('theme_mode', preference === 'dark' ? 'dark' : 'light');
-    applyStoredTheme();
-}
-
-function applyBackgroundPreference() {
-    const preference = getBackgroundPreference();
-    document.body.classList.remove('background-warm', 'background-blue', 'background-purple');
-    if (preference !== 'default') document.body.classList.add(`background-${preference}`);
-}
-
-function setBackgroundPreference(preference) {
-    if (!['default', 'warm', 'blue', 'purple'].includes(preference)) return;
-    localStorage.setItem('background_preference', preference);
-    applyBackgroundPreference();
-}
-
-function applyBannerPreference() {
-    const heroBackground = document.querySelector('.home-hero-bg');
-    if (!heroBackground) return;
-
-    const preference = getBannerPreference();
-    const bannerUrls = {
-        christmas: 'https://lh3.googleusercontent.com/d/1bEbbSaKPbwR6kG5IO_0IKK0aVoKXH5mm',
-        worship: 'https://lh3.googleusercontent.com/d/1uC1NBbg4aeUmE9DnSv2DPnxOO6T3DiZe'
-    };
-
-    heroBackground.style.backgroundImage = preference === 'default'
-        ? ''
-        : `url("${bannerUrls[preference]}")`;
-}
-
-function setBannerPreference(preference) {
-    if (!['default', 'christmas', 'worship'].includes(preference)) return;
-    localStorage.setItem('banner_preference', preference);
-    applyBannerPreference();
-}
-
-function applyChristmasSeasonalTheme(date = new Date()) {
-    const preference = getThemePreference();
-    const isChristmas = preference === 'christmas'
-        || (preference === 'auto' && isChristmasSeason(date));
-    document.body.classList.toggle('christmas-theme', isChristmas);
-
-    const heroTag = document.getElementById('homeHeroTag');
-    const heroButton = document.getElementById('homeHeroCta');
-    const themeColor = document.querySelector('meta[name="theme-color"]');
-
-    if (heroTag) heroTag.innerText = isChristmas ? 'រដូវកាលបុណ្យណូអែល' : 'ខគម្ពីរប្រចាំថ្ងៃ';
-    if (heroButton) {
-        heroButton.innerHTML = isChristmas
-            ? '<i class="fa-solid fa-music"></i> ស្តាប់ចម្រៀងបុណ្យណូអែល'
-            : '<i class="fa-solid fa-music"></i> ស្វែងរកបទចម្រៀង';
-    }
-    if (themeColor) themeColor.content = isChristmas ? '#14532d' : '#2563eb';
-}
-
-function scheduleNextSeasonalThemeChange() {
-    const now = new Date();
-    const nextChange = now.getMonth() === 11
-        ? new Date(now.getFullYear() + 1, 0, 1)
-        : new Date(now.getFullYear(), 11, 1);
-    const delay = Math.min(nextChange.getTime() - now.getTime(), 2147483647);
-
-    window.setTimeout(() => {
-        applyChristmasSeasonalTheme();
-        scheduleNextSeasonalThemeChange();
-    }, delay);
-}
-
-function escapeHtml(str) { if (!str) return ''; return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;"); }
 
 
 
@@ -2642,7 +2236,7 @@ function updateFullScreenContent() {
         // ... (កូដសម្រាប់ពេលមានតែរូបភាព គឺទុកនៅដដែល)
         modal.classList.remove('lyrics-mode');
         imgEl.style.display = 'block';
-        imgEl.src = song.imageUrl || 'https://via.placeholder.com/300x400?text=No+Image'; 
+        imgEl.src = safeImageUrl(song.imageUrl) || 'https://via.placeholder.com/300x400?text=No+Image'; 
         lyricsEl.style.display = 'none';
         transposeEl.style.display = 'none';
         
@@ -2726,37 +2320,39 @@ function renderSongsListOnly(isAppending = false, startIndex = 0) {
     let html = itemsToDisplay.map((song) => {
         const inFav = (playlists['Favorite'] || []).includes(song.id);
         const keyHtml = song.songKey ? `<span class="song-key-badge">${escapeHtml(song.songKey)}</span>` : '';
-        const playBtnHtml = song.mediaUrl ? `<button class="card-play-btn" onclick="playFloatingAudio('${song.id}', event)"><i class="fa-solid fa-play" style="margin-left:3px;"></i></button>` : '';
+        const mediaUrl = safeHttpUrl(song.mediaUrl);
+        const playBtnHtml = mediaUrl ? `<button class="card-play-btn" onclick="playFloatingAudio('${escapeHtml(song.id)}', event)"><i class="fa-solid fa-play" style="margin-left:3px;"></i></button>` : '';
         
-        let cardThumbnail = `<div class="song-text-preview" onclick="openFullScreenModal('${song.id}')">${getCardThumbnailHTML(song, false)}</div>`;
-        if (song.imageUrl && song.imageUrl.length > 10) {
-             cardThumbnail = `<img src="${song.imageUrl}" class="song-img" alt="${escapeHtml(song.title)}" loading="lazy" onclick="openFullScreenModal('${song.id}')">`;
+        let cardThumbnail = `<div class="song-text-preview" onclick="openFullScreenModal('${escapeHtml(song.id)}')">${getCardThumbnailHTML(song, false)}</div>`;
+        const imageUrl = safeImageUrl(song.imageUrl);
+        if (imageUrl) {
+             cardThumbnail = `<img src="${escapeHtml(imageUrl)}" class="song-img" alt="${escapeHtml(song.title)}" loading="lazy" onclick="openFullScreenModal('${escapeHtml(song.id)}')">`;
         }
 
         return `
-            <div class="song-card" id="song-card-${song.id}" ${(isCustomPlaylist || isSetlistAdmin) ? `draggable="true" ondragstart="handleDragStart(event, '${song.id}')" ondragover="handleDragOver(event)" ondrop="handleDrop(event, '${song.id}')" ondragend="handleDragEnd(event)"` : ''}>
+            <div class="song-card" id="song-card-${escapeHtml(song.id)}" ${(isCustomPlaylist || isSetlistAdmin) ? `draggable="true" ondragstart="handleDragStart(event, '${escapeHtml(song.id)}')" ondragover="handleDragOver(event)" ondrop="handleDrop(event, '${escapeHtml(song.id)}')" ondragend="handleDragEnd(event)"` : ''}>
                 <div class="song-img-container">
-                    <button class="fav-img-btn ${inFav ? 'active' : ''}" onclick="toggleFavorite('${song.id}', event)"><i class="${inFav ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button>
+                    <button class="fav-img-btn ${inFav ? 'active' : ''}" onclick="toggleFavorite('${escapeHtml(song.id)}', event)"><i class="${inFav ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button>
                     ${playBtnHtml}
                     ${cardThumbnail}
                 </div>
                 <div class="song-info">
                     <div class="song-title-row">
                         <span class="song-title selectable-text" title="${escapeHtml(song.title)}">${escapeHtml(song.title)}</span>
-                        <button class="btn-more-options" onclick="toggleSongMenu(event, '${song.id}')"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                        <button class="btn-more-options" onclick="toggleSongMenu(event, '${escapeHtml(song.id)}')"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
                         <div class="song-artist selectable-text">🎤 ${escapeHtml(song.artist || 'មិនស្គាល់')} ${keyHtml}</div>
-                        <button class="btn-add-playlist-title" onclick="openPlaylistChooserModal('${song.id}')"><i class="fa-solid fa-plus"></i> Playlist</button>
+                        <button class="btn-add-playlist-title" onclick="openPlaylistChooserModal('${escapeHtml(song.id)}')"><i class="fa-solid fa-plus"></i> Playlist</button>
                     </div>
                     <div class="card-dropdown" id="dropdown-${song.id}">
-                        ${song.mediaUrl ? `<button class="card-dropdown-item" onclick="window.open('${song.mediaUrl}', '_blank')"><i class="fa-solid fa-play"></i> ស្តាប់ភ្លេង</button>` : ''}
-                        <button class="card-dropdown-item" onclick="shareSongImage('${song.id}')"><i class="fa-solid fa-share-nodes"></i> Share ចម្រៀង</button>
-                        <button class="card-dropdown-item" onclick="downloadSongAction('${song.id}')"><i class="fa-solid fa-download"></i> Save ទុក</button>
-                        ${(isCustomPlaylist) ? `<button class="card-dropdown-item danger" onclick="removeSongFromPlaylist('${song.id}', event)"><i class="fa-solid fa-minus"></i> ដកចេញពី Playlist</button>` : ''}
-                        ${(isSetlistAdmin) ? `<button class="card-dropdown-item danger" onclick="removeSongFromSetlist('${song.id}', event)"><i class="fa-solid fa-minus"></i> ដកចេញពី Setlist</button>` : ''}
-                        <button class="card-dropdown-item editor-only" onclick="openEditSongModal('${song.id}')"><i class="fa-solid fa-pen"></i> កែប្រែ (Edit)</button>
-                        <button class="card-dropdown-item danger editor-only" onclick="deleteSong('${song.id}')"><i class="fa-solid fa-trash"></i> លុបចោល</button>
+                        ${mediaUrl ? `<button class="card-dropdown-item" data-media-url="${escapeHtml(mediaUrl)}" onclick="openSongMedia(this)"><i class="fa-solid fa-play"></i> ស្តាប់ភ្លេង</button>` : ''}
+                        <button class="card-dropdown-item" onclick="shareSongImage('${escapeHtml(song.id)}')"><i class="fa-solid fa-share-nodes"></i> Share ចម្រៀង</button>
+                        <button class="card-dropdown-item" onclick="downloadSongAction('${escapeHtml(song.id)}')"><i class="fa-solid fa-download"></i> Save ទុក</button>
+                        ${(isCustomPlaylist) ? `<button class="card-dropdown-item danger" onclick="removeSongFromPlaylist('${escapeHtml(song.id)}', event)"><i class="fa-solid fa-minus"></i> ដកចេញពី Playlist</button>` : ''}
+                        ${(isSetlistAdmin) ? `<button class="card-dropdown-item danger" onclick="removeSongFromSetlist('${escapeHtml(song.id)}', event)"><i class="fa-solid fa-minus"></i> ដកចេញពី Setlist</button>` : ''}
+                        <button class="card-dropdown-item editor-only" onclick="openEditSongModal('${escapeHtml(song.id)}')"><i class="fa-solid fa-pen"></i> កែប្រែ (Edit)</button>
+                        <button class="card-dropdown-item danger editor-only" onclick="deleteSong('${escapeHtml(song.id)}')"><i class="fa-solid fa-trash"></i> លុបចោល</button>
                     </div>
                 </div>
             </div>`;
@@ -2794,7 +2390,7 @@ function removeSongFromPlaylist(songId, event) {
             const index = playlists[pName].indexOf(songId);
             if (index !== -1) {
                 playlists[pName].splice(index, 1);
-                localStorage.setItem('user_playlists', JSON.stringify(playlists));
+                writeStoredJson('user_playlists', playlists);
                 syncPlaylistsToCloud(); 
                 renderSongs(); 
                 showToast('បានដកចេញពី Playlist រួចរាល់', 'info');
@@ -3143,7 +2739,7 @@ function renderProfilePopup() {
         let roleHtml = isAdmin ? '👑 Admin' : (isEditor ? '✏️ Editor' : '👤 សមាជិក');
         content.innerHTML = `
             <div class="profile-popup-header">
-                <img src="${currentUser.photoURL || 'https://via.placeholder.com/100'}" class="profile-popup-avatar" alt="User">
+                <img src="${escapeHtml(safeImageUrl(currentUser.photoURL) || 'https://via.placeholder.com/100')}" class="profile-popup-avatar" alt="User">
                 <div style="overflow: hidden;">
                     <div class="profile-popup-name">${escapeHtml(currentUser.displayName || 'អ្នកប្រើប្រាស់')}</div>
                     <div class="profile-popup-email">${escapeHtml(currentUser.email || '')}</div>
@@ -3277,155 +2873,6 @@ function toggleSongsSearchMode(isActive) {
 // =========================================
 // មុខងារ Search ដោយឡែកសម្រាប់ Home Page
 // =========================================
-function handleHomeSearch() {
-    const input = document.getElementById('homeSearchInput');
-    const clearBtn = document.getElementById('clearHomeSearchBtn');
-    const dropdown = document.getElementById('homeSearchDropdown');
-    const rawVal = input.value;
-    
-    if (rawVal.trim().length > 0) clearBtn.style.display = 'flex';
-    else clearBtn.style.display = 'none';
-
-    const rawTerms = rawVal.split(/\s+/).filter(t => t.length > 0);
-    const searchTerms = rawTerms.map(t => cleanKhmerChars(t));
-
-    if (searchTerms.length === 0) {
-        renderRecentSearches(dropdown);
-        return;
-    }
-
-    let matches = songsList.filter(s => {
-        const searchableText = homeSearchScope === 'all'
-            ? `${s.title || ''} ${s.artist || ''} ${s.album || ''}`
-            : homeSearchScope === 'songs'
-                ? s.title || ''
-                : homeSearchScope === 'artists'
-                    ? s.artist || ''
-                    : s.album || '';
-        const normalizedText = cleanKhmerChars(searchableText).replace(/\s+/g, '');
-        return searchTerms.every(term => normalizedText.includes(term.replace(/\s+/g, '')));
-    });
-
-    matches = matches.slice(0, 15); 
-
-    if (matches.length > 0) {
-        dropdown.innerHTML = matches.map(s => `
-            <div class="search-dropdown-item" role="button" tabindex="0" onclick="recordRecentSearch(document.getElementById('homeSearchInput').value); openFullScreenModal('${s.id}'); clearHomeSearch();" onkeydown="if(event.key === 'Enter') this.click()">
-                <div style="display:flex; align-items:center; gap: 10px;">
-                    <div style="width:35px; height:35px; border-radius:8px; overflow:hidden; background:var(--bg); flex-shrink:0;">
-                        ${s.imageUrl && s.imageUrl.length > 10 ? `<img src="${s.imageUrl}" style="width:100%; height:100%; object-fit:cover;">` : `<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:var(--primary); color:white;"><i class="fa-solid fa-music"></i></div>`}
-                    </div>
-                    <div>
-                        <div class="search-dropdown-title">${escapeHtml(s.title)}</div>
-                        <div class="search-dropdown-artist">🎤 ${escapeHtml(s.artist || 'មិនស្គាល់')}</div>
-                    </div>
-                </div>
-                <i class="fa-solid fa-play" style="font-size: 0.9rem; color: var(--primary);"></i>
-            </div>
-        `).join('');
-        dropdown.style.display = 'block';
-    } else {
-        dropdown.innerHTML = '<div class="search-dropdown-item" style="color:var(--text-muted); justify-content:center;">រកមិនឃើញចម្រៀងឡើយ</div>';
-        dropdown.style.display = 'block';
-    }
-
-}
-
-function setHomeSearchScope(scope) {
-    if (!['all', 'songs', 'artists', 'albums'].includes(scope)) return;
-    homeSearchScope = scope;
-    handleHomeSearch();
-}
-
-function handleHomeSearchKey(event) {
-    const dropdown = document.getElementById('homeSearchDropdown');
-    const items = dropdown
-        ? Array.from(dropdown.querySelectorAll('.search-dropdown-item'))
-        : [];
-
-    if (event.key === 'Escape') {
-        event.preventDefault();
-        clearHomeSearch();
-        event.currentTarget.focus();
-        return;
-    }
-
-    if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
-        event.preventDefault();
-        if (items.length === 0) return;
-        const activeIndex = items.indexOf(document.activeElement);
-        const direction = event.key === 'ArrowDown' ? 1 : -1;
-        const nextIndex = activeIndex === -1
-            ? (direction === 1 ? 0 : items.length - 1)
-            : (activeIndex + direction + items.length) % items.length;
-        items[nextIndex].focus();
-        return;
-    }
-
-    if (event.key === 'Enter') {
-        event.preventDefault();
-        const query = event.currentTarget.value.trim();
-        if (!query) return;
-        recordRecentSearch(query);
-        currentFilterType = 'ALL';
-        currentFilterValue = 'ALL';
-        switchTab('songs', 'home');
-        const searchInput = document.getElementById('searchInput');
-        if (searchInput) {
-            searchInput.value = query;
-            renderSongs();
-        }
-    }
-}
-
-function getRecentSearches() {
-    try {
-        return JSON.parse(localStorage.getItem('recent_searches') || '[]').filter(Boolean).slice(0, 5);
-    } catch (error) {
-        return [];
-    }
-}
-
-function recordRecentSearch(query) {
-    const normalized = query.trim();
-    if (!normalized) return;
-    const searches = getRecentSearches().filter(item => item !== normalized);
-    searches.unshift(normalized);
-    localStorage.setItem('recent_searches', JSON.stringify(searches.slice(0, 5)));
-}
-
-function renderRecentSearches(dropdown) {
-    const searches = getRecentSearches();
-    if (!dropdown) return;
-    if (searches.length === 0) {
-        dropdown.style.display = 'none';
-        return;
-    }
-    dropdown.innerHTML = `<div class="search-recent-header"><span>ស្វែងរកថ្មីៗ</span><button type="button" onclick="clearRecentSearches()">លុប</button></div>` +
-        searches.map(query => `<button type="button" class="search-dropdown-item search-recent-item" onclick="selectRecentSearch('${escapeHtml(query)}')"><i class="fa-solid fa-clock-rotate-left"></i><span>${escapeHtml(query)}</span></button>`).join('');
-    dropdown.style.display = 'block';
-}
-
-function selectRecentSearch(query) {
-    const input = document.getElementById('homeSearchInput');
-    if (!input) return;
-    input.value = query;
-    handleHomeSearch();
-    input.focus();
-}
-
-function clearRecentSearches() {
-    localStorage.removeItem('recent_searches');
-    const dropdown = document.getElementById('homeSearchDropdown');
-    if (dropdown) dropdown.style.display = 'none';
-}
-
-function clearHomeSearch() {
-    document.getElementById('homeSearchInput').value = '';
-    document.getElementById('clearHomeSearchBtn').style.display = 'none';
-    document.getElementById('homeSearchDropdown').style.display = 'none';
-}
-
 document.addEventListener('keydown', (e) => {
     if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
         return;

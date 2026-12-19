@@ -467,7 +467,8 @@ body.dark-mode .icon-circle { box-shadow: 3px 3px 8px rgba(0,0,0,0.4), -3px -3px
 body.dark-mode .song-count-badge { box-shadow: 2px 2px 6px rgba(0,0,0,0.4), -2px -2px 6px rgba(255,255,255,0.05); }
 .section-divider { flex-grow: 1; height: 2px; background: linear-gradient(90deg, rgba(37,99,235,0.4) 0%, rgba(255,255,255,0) 100%); border-radius: 2px; }
 
-.selectable-text { user-select: none !important; -webkit-user-select: none !important; pointer-events: none; }
+.selectable-text { user-select: text !important; -webkit-user-select: text !important; pointer-events: auto; }
+.fullscreen-lyrics, .fullscreen-lyrics * { user-select: text; -webkit-user-select: text; }
 
 .song-grid { 
     display: grid; 
@@ -570,6 +571,12 @@ body.dark-mode .folder-delete-btn { background: rgba(239, 68, 68, 0.2); }
 .offline-storage-summary span {
     color: var(--text-muted);
     font-size: 0.72rem;
+}
+.offline-scope-note {
+    padding: 10px 16px 2px;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    line-height: 1.5;
 }
 .settings-card { background: var(--card-bg); border-radius: 12px; border: 2px solid var(--border); overflow: hidden; margin-bottom: 16px; box-shadow: 4px 4px 10px rgba(38, 60, 129, 0.15), -4px -4px 10px rgba(255, 255, 255, 0.9); }
 body.dark-mode .settings-card { box-shadow: 4px 4px 10px rgba(0,0,0,0.3), -4px -4px 10px rgba(255,255,255,0.02); }

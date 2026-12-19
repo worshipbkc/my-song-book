@@ -1,25 +1,28 @@
-const CACHE_NAME = 'worship-app-v52';
+const CACHE_NAME = 'worship-app-v58';
 
 const PRECACHE_ASSETS = [
   './index.html',
   './style.css',
-  './app.js'
+  './language.js',
+  './ui-features.js',
+  './player.js',
+  './tuner.js',
+  './admin.js',
+  './app-storage.js',
+  './app-settings.js',
+  './app-search.js',
+  './app.js',
+  './manifest.json',
+  './icon.jpg'
 ];
 
-const ASSETS_TO_CACHE = [
-  './',
-  './index.html',
-  './style.css',      
-  './ui-features.js', // បន្ថែមបន្ទាត់នេះ
-  './admin.js',       
-  './player.js',      
-  './tuner.js',       
-  './app.js',         
-  './manifest.json',
-  './icon.jpg',
-  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
-  'https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap'
-];
+const CACHEABLE_CROSS_ORIGIN_ORIGINS = new Set([
+  'https://www.gstatic.com',
+  'https://cdnjs.cloudflare.com',
+  'https://fonts.googleapis.com',
+  'https://fonts.gstatic.com',
+  'https://www.youtube.com'
+]);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -30,7 +33,15 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys()
+      .then((cacheNames) => Promise.all(
+        cacheNames
+          .filter((name) => name.startsWith('worship-app-') && name !== CACHE_NAME)
+          .map((name) => caches.delete(name))
+      ))
+      .then(() => self.clients.claim())
+  );
 });
 
 function matchCachedRequest(request) {
@@ -41,6 +52,8 @@ function matchCachedRequest(request) {
 
 // Fetch Event - ចែកចេញជា ២ យុទ្ធសាស្ត្រ (សម្រាប់រូបភាព និង សម្រាប់កូដ)
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
   // មិនធ្វើ Cache លើ Request របស់ Firebase ឡើយ
   if (event.request.url.includes('firestore.googleapis.com') || 
       event.request.url.includes('identitytoolkit.googleapis.com')) {
@@ -66,12 +79,20 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
-        // បើទាញយកបានជោគជ័យ យកទៅ Update ក្នុង Cache ទុកប្រើ Offline លើកក្រោយ
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+        const requestOrigin = new URL(event.request.url).origin;
+        const isApprovedCrossOriginAsset =
+          CACHEABLE_CROSS_ORIGIN_ORIGINS.has(requestOrigin) &&
+          ['script', 'style', 'font'].includes(event.request.destination) &&
+          (networkResponse.type === 'opaque' ||
+            (networkResponse.type === 'cors' && networkResponse.status === 200));
+        const isSameOriginAsset = networkResponse.status === 200 && networkResponse.type === 'basic';
+        if (isSameOriginAsset || isApprovedCrossOriginAsset) {
           const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
+          event.waitUntil(
+            caches.open(CACHE_NAME)
+              .then((cache) => cache.put(event.request, responseToCache))
+              .catch((error) => console.warn('Unable to cache static asset:', error))
+          );
         }
         return networkResponse;
       })

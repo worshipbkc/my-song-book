@@ -285,6 +285,11 @@ async function generateLyricsImages(song, mode, playlistName, options = {}) {
 
 function processExistingImage(imageUrl, mode, playlistName, songData) {
     return new Promise((resolve) => {
+        const safeUrl = safeImageUrl(imageUrl);
+        if (!safeUrl) {
+            resolve('');
+            return;
+        }
         const img = new Image();
         img.crossOrigin = "Anonymous";
         img.onload = () => {
@@ -328,25 +333,26 @@ function processExistingImage(imageUrl, mode, playlistName, songData) {
             
             resolve(canvas.toDataURL('image/jpeg', 0.9));
         };
-        img.onerror = () => resolve(imageUrl); 
+        img.onerror = () => resolve(safeUrl); 
         
-        if (imageUrl.startsWith('data:image')) img.src = imageUrl;
-        else img.src = imageUrl + '?' + new Date().getTime(); 
+        if (safeUrl.startsWith('data:image')) img.src = safeUrl;
+        else img.src = safeUrl + (safeUrl.includes('?') ? '&' : '?') + 't=' + new Date().getTime(); 
     });
 }
 
 async function getSongImages(song, playlistName, options = {}) {
     const hasLyrics = typeof song.lyrics === 'string' && song.lyrics.trim().length > 0;
+    const imageUrl = safeImageUrl(song.imageUrl);
     const shouldReflowLyrics = options.forPdf && hasLyrics &&
         (currentShareMode === 'singer' || currentShareMode === 'twocol');
 
-    if (hasLyrics && ((!song.imageUrl || song.imageUrl.length < 10) || shouldReflowLyrics)) {
+    if (hasLyrics && (!imageUrl || shouldReflowLyrics)) {
         return generateLyricsImages(song, currentShareMode, playlistName, {
             showLocalPageNumbers: !options.forPdf
         });
     }
-    if (song.imageUrl) {
-        const image = await processExistingImage(song.imageUrl, currentShareMode, playlistName, song);
+    if (imageUrl) {
+        const image = await processExistingImage(imageUrl, currentShareMode, playlistName, song);
         return image ? [image] : [];
     }
     return [];
@@ -413,6 +419,18 @@ function getPlaylistPdfPageSize(mode) {
     return mode === 'twocol'
         ? { width: 1527, height: 1080, orientation: 'landscape' }
         : { width: 1080, height: 1527, orientation: 'portrait' };
+}
+
+function getPlaylistPdfPageSizeMm(pageSize) {
+    return pageSize.orientation === 'landscape'
+        ? { width: 297, height: 210 }
+        : { width: 210, height: 297 };
+}
+
+function getPlaylistPdfImagePageSize(pageSize, imageWidth, imageHeight) {
+    return pageSize.orientation === 'landscape' || imageWidth > imageHeight
+        ? getPlaylistPdfPageSize('twocol')
+        : pageSize;
 }
 
 function getPlaylistPdfColors(mode) {
@@ -685,10 +703,11 @@ function loadImageForPdf(source) {
 
 async function normalizePlaylistPdfPage(source, pageSize, mode, playlistName, pageNumber, totalPages) {
     const image = await loadImageForPdf(source);
+    const outputPageSize = getPlaylistPdfImagePageSize(pageSize, image.width, image.height);
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     const colors = getPlaylistPdfColors(mode);
-    const { width, height } = pageSize;
+    const { width, height } = outputPageSize;
     const contentHeight = height - 90;
     const scale = Math.min((width - 64) / image.width, contentHeight / image.height);
     const drawWidth = image.width * scale;
@@ -699,8 +718,11 @@ async function normalizePlaylistPdfPage(source, pageSize, mode, playlistName, pa
     ctx.fillStyle = colors.background;
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(image, (width - drawWidth) / 2, 0, drawWidth, drawHeight);
-    drawPlaylistPdfFooter(ctx, pageSize, colors, pageNumber, totalPages, playlistName);
-    return canvas.toDataURL('image/jpeg', 0.92);
+    drawPlaylistPdfFooter(ctx, outputPageSize, colors, pageNumber, totalPages, playlistName);
+    return {
+        imageData: canvas.toDataURL('image/jpeg', 0.92),
+        pageSize: outputPageSize
+    };
 }
 
 async function sharePlaylistAsPDF(playlistName) {
@@ -775,7 +797,8 @@ async function sharePlaylistAsPDF(playlistName) {
             pageSize,
             totalPages
         );
-        doc.addImage(cover, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+        const pageDimensions = getPlaylistPdfPageSizeMm(pageSize);
+        doc.addImage(cover, 'JPEG', 0, 0, pageDimensions.width, pageDimensions.height, undefined, 'FAST');
 
         for (let pageIndex = 0; pageIndex < contentsPageCount; pageIndex++) {
             const pageNumber = 2 + pageIndex;
@@ -790,7 +813,7 @@ async function sharePlaylistAsPDF(playlistName) {
                 totalPages
             );
             doc.addPage('a4', pageSize.orientation);
-            doc.addImage(contentsPage, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+            doc.addImage(contentsPage, 'JPEG', 0, 0, pageDimensions.width, pageDimensions.height, undefined, 'FAST');
         }
 
         let pageNumber = 2 + contentsPageCount;
@@ -804,8 +827,18 @@ async function sharePlaylistAsPDF(playlistName) {
                     pageNumber,
                     totalPages
                 );
-                doc.addPage('a4', pageSize.orientation);
-                doc.addImage(normalizedPage, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+                const dimensions = getPlaylistPdfPageSizeMm(normalizedPage.pageSize);
+                doc.addPage('a4', normalizedPage.pageSize.orientation);
+                doc.addImage(
+                    normalizedPage.imageData,
+                    'JPEG',
+                    0,
+                    0,
+                    dimensions.width,
+                    dimensions.height,
+                    undefined,
+                    'FAST'
+                );
                 pageNumber++;
             }
         }
@@ -987,7 +1020,7 @@ function renderNewSongsTab() {
     let html = '';
     top20.forEach((song, index) => {
         html += `
-            <div onclick="openFullScreenModal('${song.id}'); closeModal('notificationModal');" style="background: white; padding: 12px 15px; border-radius: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); display: flex; align-items: center; gap: 12px; cursor: pointer; transition: 0.2s;">
+            <div onclick="openFullScreenModal('${escapeHtml(song.id)}'); closeModal('notificationModal');" style="background: white; padding: 12px 15px; border-radius: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); display: flex; align-items: center; gap: 12px; cursor: pointer; transition: 0.2s;">
                 <div style="font-weight: 800; font-size: 1rem; color: var(--primary); width: 25px; text-align: center;">
                     ${index + 1}
                 </div>
@@ -1259,14 +1292,15 @@ function renderModernNewSongs() {
             createdAt.toLocaleTimeString('km-KH', { hour: '2-digit', minute: '2-digit' });
 
         let coverHtml = '';
-        if (song.imageUrl && song.imageUrl.length > 10) {
-            coverHtml = `<img src="${song.imageUrl}" style="width: 100%; height: 100%; object-fit: cover;" alt="cover">`;
+        const imageUrl = safeImageUrl(song.imageUrl);
+        if (imageUrl) {
+            coverHtml = `<img src="${escapeHtml(imageUrl)}" style="width: 100%; height: 100%; object-fit: cover;" alt="cover">`;
         } else {
             coverHtml = `<i class="fa-solid fa-music"></i>`;
         }
 
         html += `
-            <div onclick="openFullScreenModal('${song.id}'); closeModernNotifScreen();" style="background: var(--card-bg); border-radius: 16px; padding: 12px; display: flex; align-items: center; gap: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid var(--border); cursor: pointer; transition: transform 0.2s;">
+            <div onclick="openFullScreenModal('${escapeHtml(song.id)}'); closeModernNotifScreen();" style="background: var(--card-bg); border-radius: 16px; padding: 12px; display: flex; align-items: center; gap: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid var(--border); cursor: pointer; transition: transform 0.2s;">
                 <div style="background: var(--bg); color: var(--primary); width: 55px; height: 55px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.5rem; overflow: hidden;">
                     ${coverHtml}
                 </div>

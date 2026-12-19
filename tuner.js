@@ -64,6 +64,7 @@ function toggleMetronomePlay() {
 let tunerAudioCtx = null;
 let analyser = null;
 let microphone = null;
+let tunerStream = null;
 let isTunerActive = false;
 let tunerAnimFrame = null;
 
@@ -82,7 +83,14 @@ async function toggleTunerAction() {
     if (isTunerActive) {
         if (tunerAnimFrame) cancelAnimationFrame(tunerAnimFrame);
         if (microphone) microphone.disconnect();
+        if (tunerStream) {
+            tunerStream.getTracks().forEach((track) => track.stop());
+            tunerStream = null;
+        }
         if (tunerAudioCtx) await tunerAudioCtx.close();
+        microphone = null;
+        tunerAudioCtx = null;
+        analyser = null;
         
         isTunerActive = false;
         btn.style.background = 'var(--primary)';
@@ -96,12 +104,12 @@ async function toggleTunerAction() {
     }
 
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        tunerStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         tunerAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
         analyser = tunerAudioCtx.createAnalyser();
         analyser.fftSize = 2048;
         
-        microphone = tunerAudioCtx.createMediaStreamSource(stream);
+        microphone = tunerAudioCtx.createMediaStreamSource(tunerStream);
         
         // ----------------------------------------------------
         // កូដថ្មី៖ បន្ថែម Low-pass Filter កាត់សំឡេងរំខាន
@@ -122,6 +130,19 @@ async function toggleTunerAction() {
         
         updatePitch();
     } catch (err) {
+        if (tunerAnimFrame) cancelAnimationFrame(tunerAnimFrame);
+        if (microphone) microphone.disconnect();
+        if (tunerStream) {
+            tunerStream.getTracks().forEach((track) => track.stop());
+            tunerStream = null;
+        }
+        if (tunerAudioCtx && tunerAudioCtx.state !== 'closed') await tunerAudioCtx.close();
+        microphone = null;
+        tunerAudioCtx = null;
+        analyser = null;
+        isTunerActive = false;
+        btn.style.background = 'var(--primary)';
+        btn.innerHTML = '<i class="fa-solid fa-microphone"></i> បើកស្តាប់';
         showToast('សូមអនុញ្ញាត (Allow) ឱ្យប្រើប្រាស់ Microphone សិន', 'error');
     }
 }
