@@ -461,6 +461,18 @@ body.dark-mode .theme-toggle-btn { box-shadow: 4px 4px 10px rgba(0,0,0,0.4), -4p
 
 .section-title-wrapper { display: flex; align-items: center; margin: 4px 0 10px 0; gap: 12px; }
 .section-title { font-size: 1.1rem; font-weight: 700; color: var(--text); margin: 0; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+#songsNormalHeader { gap: 8px; }
+#songsNormalHeader .section-title-wrapper { flex: 1 1 auto; min-width: 0; gap: 8px; }
+#songsNormalHeader .section-title { flex: 1 1 auto; min-width: 0; gap: 8px; overflow: hidden; }
+#songsNormalHeader #sectionTitleText { display: block; flex: 1 1 0%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#songsNormalHeader .icon-circle,
+#songsNormalHeader #totalSongCountBadge { flex-shrink: 0; }
+#songsHeaderActions { gap: 6px !important; }
+#songsHeaderActions #sharePlaylistBtn { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 360px) {
+    #songsHeaderActions #sharePlaylistBtn { width: 36px; height: 36px; padding: 8px !important; justify-content: center; font-size: 0 !important; }
+    #songsHeaderActions #sharePlaylistBtn i { font-size: 0.85rem; }
+}
 .icon-circle { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; background: var(--card-bg); color: var(--primary); border-radius: 50%; font-size: 0.8rem; box-shadow: 3px 3px 8px rgba(180, 185, 200, 0.4), -3px -3px 8px rgba(255, 255, 255, 0.9); }
 body.dark-mode .icon-circle { box-shadow: 3px 3px 8px rgba(0,0,0,0.4), -3px -3px 8px rgba(255,255,255,0.05); }
 .song-count-badge { font-size: 0.7rem; background: var(--card-bg); color: var(--primary); padding: 2px 8px; border-radius: 12px; margin-left: auto; font-weight: 700; box-shadow: 2px 2px 6px rgba(180, 185, 200, 0.3), -2px -2px 6px rgba(255, 255, 255, 0.9); }

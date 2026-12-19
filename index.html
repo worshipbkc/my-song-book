@@ -189,10 +189,10 @@
             </div>
             
             <!-- ២. លុប margin-right: 8px; ចេញពីកន្លែង Icon កែវពង្រីក ដើម្បីឲ្យវាស្មើគែមខាងស្តាំ -->
-            <div style="display: flex; gap: 10px; align-items: center; flex-shrink: 0;">
+            <div id="songsHeaderActions" style="display: flex; gap: 10px; align-items: center; flex-shrink: 0;">
                 <button id="songCompactToggle" class="song-compact-toggle" type="button" aria-label="បើក Compact" aria-pressed="false" title="បើក Compact" onclick="toggleSongCompactMode()"><i class="fa-solid fa-compress"></i></button>
                 <button id="searchSongBtn" type="button" aria-label="ស្វែងរកបទចម្រៀង" onclick="toggleSongsSearchMode(true)" style="background: transparent; border: none; color: var(--text); font-size: 1.2rem; cursor: pointer;"><i class="fa-solid fa-magnifying-glass"></i></button>
-                <button id="sharePlaylistBtn" class="btn-share-custom" style="display: none; padding: 4px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; cursor: pointer; border-width: 1px; border-style: solid; align-items: center; gap: 4px;" onclick="handleShareCurrentPlaylist()"><i class="fa-solid fa-share-nodes"></i> Share</button>
+                <button id="sharePlaylistBtn" class="btn-share-custom" type="button" aria-label="ចែករំលែក Playlist" title="ចែករំលែក Playlist" style="display: none; padding: 4px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; cursor: pointer; border-width: 1px; border-style: solid; align-items: center; gap: 4px;" onclick="handleShareCurrentPlaylist()"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Share</button>
             </div>
         </div>
 
