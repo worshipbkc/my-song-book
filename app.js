@@ -1049,8 +1049,12 @@ function getCardThumbnailHTML(song, isSmall = false) {
         if (isSmall) {
             return `<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg, var(--primary), #4f46e5); color:white; font-size:1.2rem;"><i class="fa-solid fa-music"></i></div>`;
         } else {
-            const previewText = escapeHtml(song.lyrics).replace(/\[.*?\]/g, '').substring(0, 60) + '...';
-            return `<div style="width:100%; height:100%; padding:10px; font-size:0.65rem; line-height:1.4; color:var(--text); background:var(--bg); text-align:left; overflow:hidden; white-space:pre-wrap; font-family:'Kantumruy Pro', sans-serif;">${previewText}</div>`;
+            const previewText = escapeHtml(song.lyrics.replace(/\[.*?\]/g, '').trim());
+            return `<div class="song-card-lyrics-preview">
+                <span class="song-card-lyrics-label"><i class="fa-solid fa-music" aria-hidden="true"></i> អត្ថបទចម្រៀង</span>
+                <div class="song-card-lyrics-text">${previewText}</div>
+                <span class="song-card-lyrics-hint">ចុចដើម្បីអានអត្ថបទពេញ</span>
+            </div>`;
         }
     }
     return `<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:var(--bg); color:var(--primary); font-size: ${isSmall ? '1.2rem' : '2rem'};"><i class="fa-solid fa-music"></i></div>`;
