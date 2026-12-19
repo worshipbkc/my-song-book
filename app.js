@@ -2146,6 +2146,16 @@ function renderLyricsToHTML(rawText) {
     const lines = rawText.split('\n');
     let html = '';
 
+    const renderChordWord = (chordText, lyricText) => {
+        const leadingWhitespace = lyricText.match(/^\s*/)[0];
+        const anchoredLyrics = lyricText.slice(leadingWhitespace.length) || '\u00A0\u00A0';
+        const leadingHtml = leadingWhitespace
+            ? `<span class="lyric">${escapeHtml(leadingWhitespace)}</span>`
+            : '';
+        const chord = transposeSingleChord(chordText, currentTransposeStep);
+        return `${leadingHtml}<span class="chord-word"><span class="chord">${escapeHtml(chord)}</span><span class="lyric">${escapeHtml(anchoredLyrics)}</span></span>`;
+    };
+
     lines.forEach(line => {
         if (line.trim() === '') {
             html += '<br>'; return;
@@ -2161,9 +2171,8 @@ function renderLyricsToHTML(rawText) {
                     if(i % 2 === 0) {
                         if(parts[i]) lineHtml += `<span class="lyric">${escapeHtml(parts[i])}</span>`;
                     } else {
-                        let chord = transposeSingleChord(parts[i], currentTransposeStep);
                         let nextText = parts[i+1] || '\u00A0\u00A0';
-                        lineHtml += `<span class="chord-word"><span class="chord">${escapeHtml(chord)}</span><span class="lyric">${escapeHtml(nextText)}</span></span>`;
+                        lineHtml += renderChordWord(parts[i], nextText);
                         i++;
                     }
                 }
@@ -2182,16 +2191,11 @@ function renderLyricsToHTML(rawText) {
             for(let i=0; i<parts.length; i++) {
                 if(i % 2 === 0) { 
                     if(parts[i]) {
-                        if(i === 0) {
-                            lineHtml += `<span class="chord-word"><span class="chord">&nbsp;</span><span class="lyric">${escapeHtml(parts[i])}</span></span>`;
-                        } else {
-                            lineHtml += `<span class="lyric">${escapeHtml(parts[i])}</span>`;
-                        }
+                        lineHtml += `<span class="lyric">${escapeHtml(parts[i])}</span>`;
                     }
                 } else { 
-                    let chord = transposeSingleChord(parts[i], currentTransposeStep);
                     let nextText = parts[i+1] || '\u00A0\u00A0'; 
-                    lineHtml += `<span class="chord-word"><span class="chord">${escapeHtml(chord)}</span><span class="lyric">${escapeHtml(nextText)}</span></span>`;
+                    lineHtml += renderChordWord(parts[i], nextText);
                     i++; 
                 }
             }
@@ -2335,7 +2339,7 @@ function renderSongsListOnly(isAppending = false, startIndex = 0) {
 
         return `
             <div class="song-card" id="song-card-${escapeHtml(song.id)}" ${(isCustomPlaylist || isSetlistAdmin) ? `draggable="true" ondragstart="handleDragStart(event, '${escapeHtml(song.id)}')" ondragover="handleDragOver(event)" ondrop="handleDrop(event, '${escapeHtml(song.id)}')" ondragend="handleDragEnd(event)"` : ''}>
-                <div class="song-img-container">
+                <div class="song-img-container${imageUrl ? ' has-song-image' : ''}">
                     <button class="fav-img-btn ${inFav ? 'active' : ''}" onclick="toggleFavorite('${escapeHtml(song.id)}', event)"><i class="${inFav ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button>
                     ${playBtnHtml}
                     ${cardThumbnail}
@@ -2410,6 +2414,9 @@ function changeFontSize(step) {
     if (baseLyricFontSize > 3.0) baseLyricFontSize = 3.0;
     
     document.querySelectorAll('.lyric').forEach(el => {
+        el.style.fontSize = baseLyricFontSize + 'rem';
+    });
+    document.querySelectorAll('.chord-word').forEach(el => {
         el.style.fontSize = baseLyricFontSize + 'rem';
     });
     document.querySelectorAll('.chord').forEach(el => {

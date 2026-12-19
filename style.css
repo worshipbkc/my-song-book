@@ -528,6 +528,10 @@ body.dark-mode .song-key-badge { background: #334155; color: #e2e8f0; border-col
 }
 body.dark-mode .song-img-container { background: #0f172a; }
 .song-img { width: 100%; height: 100%; max-height: 380px; object-fit: contain; display: block; padding: 2px; }
+@media (min-width: 768px) {
+    .song-img-container.has-song-image { height: 380px; min-height: 380px; }
+    .song-img-container.has-song-image .song-img { object-position: center 55%; }
+}
 .fav-img-btn { position: absolute; top: 10px; right: 10px; background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(4px); border: none; color: #ffffff; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; cursor: pointer; z-index: 10; transition: transform 0.2s; }
 .fav-img-btn:active { transform: scale(0.85); }
 .fav-img-btn.active { color: #ef4444; }
@@ -1074,13 +1078,17 @@ body.dark-mode .fullscreen-lyrics {
     display: inline-block; 
     position: relative; 
     line-height: 1; 
+    padding-top: 1.15em;
+    vertical-align: bottom;
 }
 
 .chord-word .chord { 
     position: absolute; 
-    bottom: 100%; 
+    top: 0;
     left: 0; 
-    margin-bottom: 2px; 
+    bottom: auto;
+    margin: 0;
+    padding: 0;
     color: #ef4444; 
     font-weight: 800; 
     font-family: Arial, sans-serif; 
@@ -1095,6 +1103,11 @@ body.dark-mode .chord-word .chord {
 .chord-word .lyric { 
     font-size: 1.05rem; 
     line-height: 1; 
+}
+
+.lyrics-chords-hidden .chord-word,
+.presentation-mode .chord-word {
+    padding-top: 0;
 }
 
 .song-text-preview { background: var(--bg); width: 100%; height: 100%; min-height: 220px; padding: 0; color: var(--text-muted); font-size: 0.8rem; overflow: hidden; text-align: left; font-family: 'Courier New', Courier, monospace; display: flex; flex-direction: column; cursor: pointer; box-shadow: inset 0 0 10px rgba(0,0,0,0.02); }
