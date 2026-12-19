@@ -3643,8 +3643,8 @@ body.dark-mode.christmas-theme .quick-icon-modern {
         grid-row: 2;
     }
     .home-search-dropdown-spacing {
-        left: auto;
-        right: 0;
+        left: 0;
+        right: auto;
         width: min(380px, 100%);
     }
 
