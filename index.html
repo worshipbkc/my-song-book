@@ -27,7 +27,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=20261219c">
+    <link rel="stylesheet" href="style.css?v=20261221a">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
@@ -878,11 +878,25 @@
             <div id="modNewsList" class="modern-notif-list" style="display: flex; flex-direction: column; gap: 15px; padding-bottom: 20px;"></div>
 
             <!-- ប្រអប់សរសេរសារ (Admin Only) -->
-            <div class="editor-only modern-notif-composer" style="background: var(--card-bg); padding: 12px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border: 1px solid var(--border); display: flex; gap: 10px; align-items: stretch;">
-                <textarea id="modAdminMsgInput" placeholder="សរសេរព័ត៌មានថ្មីៗនៅទីនេះ..." style="flex: 1; padding: 12px 15px; border-radius: 10px; border: none; background: var(--bg); color: var(--text); font-family: 'Kantumruy Pro'; resize: none; margin: 0; outline: none; font-size: 16px;" rows="1"></textarea>
-                <button onclick="sendModernAdminMessage()" style="padding: 0 20px; background: var(--primary); color: white; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s;">
-                    <i class="fa-solid fa-paper-plane"></i>
-                </button>
+            <div id="modAdminMsgComposer" class="admin-only modern-notif-composer">
+                <div class="modern-notif-composer-field">
+                    <div class="modern-notif-composer-context">
+                        <i class="fa-solid fa-bullhorn"></i>
+                        <span id="modAdminMsgComposerLabel">សរសេរព័ត៌មានជូនអ្នកប្រើ</span>
+                    </div>
+                    <textarea id="modAdminMsgInput" maxlength="1000" placeholder="សរសេរព័ត៌មានថ្មីៗនៅទីនេះ..." rows="2" aria-label="សរសេរព័ត៌មានថ្មីៗ"></textarea>
+                    <div class="modern-notif-composer-hint">
+                        <span>អ្នកប្រើទាំងអស់អាចមើលឃើញសារនេះ</span>
+                        <span id="modAdminMsgCount">0/1000</span>
+                    </div>
+                </div>
+                <div class="modern-notif-composer-actions">
+                    <button id="modCancelMessageEdit" class="modern-notif-cancel-edit" type="button" onclick="cancelModernMessageEdit()" hidden>បោះបង់</button>
+                    <button id="modAdminMsgSubmit" class="modern-notif-submit" type="button" onclick="sendModernAdminMessage()">
+                        <i id="modAdminMsgSubmitIcon" class="fa-solid fa-paper-plane"></i>
+                        <span id="modAdminMsgSubmitLabel">បង្ហោះ</span>
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -894,14 +908,14 @@
     </div>
 </div>
 <script src="language.js"></script>
-<script src="ui-features.js?v=20261219a"></script>
+<script src="ui-features.js?v=20261221a"></script>
 <script src="player.js?v=20261215b"></script>
 <script src="tuner.js"></script>
 <script src="admin.js"></script>
 <script src="app-storage.js?v=20261219a"></script>
 <script src="app-settings.js?v=20261219a"></script>
 <script src="app-search.js?v=20261219d"></script>
-<script src="app.js?v=20261219g"></script>
+<script src="app.js?v=20261221a"></script>
 
 <div class="app-view" id="viewTuner">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-top: 5px;">

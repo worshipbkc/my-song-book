@@ -2,6 +2,9 @@
 let pendingSharePlaylistName = "";
 let currentShareMode = "musician"; 
 let modernNotifViewportListenersAttached = false;
+let modernNotifMessagesUnsubscribe = null;
+let modernNotifMessageSending = false;
+let editingModernMessageId = null;
 
 function syncModernNotifViewport() {
     const screen = document.getElementById('modernNotifScreen');
@@ -37,6 +40,7 @@ function setupModernNotifViewport() {
                 setTimeout(syncModernNotifViewport, 500);
             });
             messageInput.addEventListener('blur', () => setTimeout(syncModernNotifViewport, 100));
+            messageInput.addEventListener('input', updateModernNotifCharacterCount);
         }
 
         modernNotifViewportListenersAttached = true;
@@ -1162,6 +1166,10 @@ function closeModernNotifScreen() {
     const screen = document.getElementById('modernNotifScreen');
     const messageInput = document.getElementById('modAdminMsgInput');
     if (messageInput && document.activeElement === messageInput) messageInput.blur();
+    if (modernNotifMessagesUnsubscribe) {
+        modernNotifMessagesUnsubscribe();
+        modernNotifMessagesUnsubscribe = null;
+    }
     screen.style.display = 'none';
     screen.classList.remove('keyboard-open');
     screen.style.removeProperty('--modern-notif-viewport-height');
@@ -1211,34 +1219,166 @@ function switchModernTab(tabName) {
 }
 
 function sendModernAdminMessage() {
-    const msg = document.getElementById('modAdminMsgInput').value.trim();
-    if(!msg) return;
-    
-    db.collection('messages').add({
-        text: msg,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        sender: currentUser ? currentUser.displayName : 'Admin'
-    }).then(() => {
-        document.getElementById('modAdminMsgInput').value = '';
-        showToast('បានផ្ញើសារជូនដំណឹងរួចរាល់', 'success');
+    if (!isAdmin) {
+        showToast('មានតែ Admin ប៉ុណ្ណោះអាចគ្រប់គ្រងសារជូនដំណឹងបាន', 'error');
+        return;
+    }
+
+    if (modernNotifMessageSending) return;
+
+    const messageInput = document.getElementById('modAdminMsgInput');
+    const msg = messageInput.value.trim();
+    if (!msg) {
+        messageInput.focus();
+        return;
+    }
+    if (msg.length > 1000) {
+        showToast('សារមិនអាចវែងជាង ១,០០០ តួអក្សរបានទេ', 'warning');
+        return;
+    }
+
+    const submitButton = document.getElementById('modAdminMsgSubmit');
+    const wasEditing = Boolean(editingModernMessageId);
+    modernNotifMessageSending = true;
+    submitButton.disabled = true;
+
+    const saveRequest = editingModernMessageId
+        ? db.collection('messages').doc(editingModernMessageId).update({
+            text: msg,
+            editedAt: firebase.firestore.FieldValue.serverTimestamp()
+        })
+        : db.collection('messages').add({
+            text: msg,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            sender: currentUser ? currentUser.displayName : 'Admin'
+        });
+
+    saveRequest.then(() => {
+        cancelModernMessageEdit();
+        showToast(wasEditing ? 'បានកែសារជូនដំណឹងរួចរាល់' : 'បានផ្ញើសារជូនដំណឹងរួចរាល់', 'success');
     }).catch((err) => {
-        showToast('មិនអាចផ្ញើសារបានទេ៖ ' + err.message, 'error');
+        console.error('Unable to save notification message:', err);
+        showToast('មិនអាចរក្សាទុកសារបានទេ៖ ' + err.message, 'error');
+    }).finally(() => {
+        modernNotifMessageSending = false;
+        submitButton.disabled = false;
     });
 }
 
+function updateModernNotifCharacterCount() {
+    const messageInput = document.getElementById('modAdminMsgInput');
+    const counter = document.getElementById('modAdminMsgCount');
+    if (!messageInput || !counter) return;
+    counter.textContent = `${messageInput.value.length}/1000`;
+}
+
+function editModernAdminMessage(button) {
+    if (!isAdmin) return;
+    const card = button.closest('[data-message-id]');
+    const messageText = card && card.querySelector('.modern-notif-message-text');
+    const messageInput = document.getElementById('modAdminMsgInput');
+    if (!messageText || !messageInput) return;
+
+    editingModernMessageId = card.dataset.messageId;
+    messageInput.value = messageText.textContent;
+    document.getElementById('modAdminMsgComposer').classList.add('is-editing');
+    document.getElementById('modAdminMsgComposerLabel').textContent = 'កំពុងកែសារជូនដំណឹង';
+    document.getElementById('modAdminMsgSubmitLabel').textContent = 'រក្សាទុក';
+    document.getElementById('modAdminMsgSubmitIcon').className = 'fa-solid fa-floppy-disk';
+    document.getElementById('modCancelMessageEdit').hidden = false;
+    updateModernNotifCharacterCount();
+    messageInput.focus();
+    messageInput.setSelectionRange(messageInput.value.length, messageInput.value.length);
+}
+
+function cancelModernMessageEdit() {
+    editingModernMessageId = null;
+    const messageInput = document.getElementById('modAdminMsgInput');
+    const composer = document.getElementById('modAdminMsgComposer');
+    const submitLabel = document.getElementById('modAdminMsgSubmitLabel');
+    const cancelButton = document.getElementById('modCancelMessageEdit');
+    if (messageInput) messageInput.value = '';
+    if (composer) composer.classList.remove('is-editing');
+    const composerLabel = document.getElementById('modAdminMsgComposerLabel');
+    if (composerLabel) composerLabel.textContent = 'សរសេរព័ត៌មានជូនអ្នកប្រើ';
+    if (submitLabel) submitLabel.textContent = 'បង្ហោះ';
+    const submitIcon = document.getElementById('modAdminMsgSubmitIcon');
+    if (submitIcon) submitIcon.className = 'fa-solid fa-paper-plane';
+    if (cancelButton) cancelButton.hidden = true;
+    updateModernNotifCharacterCount();
+}
+
+function deleteModernAdminMessage(messageId) {
+    if (!isAdmin) return;
+    showCustomConfirm(
+        'លុបព័ត៌មាននេះ?',
+        'ព័ត៌មាននេះនឹងត្រូវលុបចេញពីការជូនដំណឹងសម្រាប់អ្នកប្រើទាំងអស់។',
+        () => {
+            db.collection('messages').doc(messageId).delete()
+                .then(() => showToast('បានលុបព័ត៌មានរួចរាល់', 'success'))
+                .catch((err) => {
+                    console.error('Unable to delete notification message:', err);
+                    showToast('មិនអាចលុបព័ត៌មានបានទេ៖ ' + err.message, 'error');
+                });
+        }
+    );
+}
+
+function renderModernNotificationMessage(doc, dateStr) {
+    const data = doc.data();
+    const editedLabel = data.editedAt ? '<span class="modern-notif-edited-label">បានកែ</span>' : '';
+    const adminActions = isAdmin ? `
+        <div class="modern-notif-card-actions">
+            <button type="button" class="modern-notif-action" data-message-action="edit" aria-label="កែសារ" title="កែសារ">
+                <i class="fa-solid fa-pen"></i><span>កែ</span>
+            </button>
+            <button type="button" class="modern-notif-action is-danger" data-message-action="delete" aria-label="លុបសារ" title="លុបសារ">
+                <i class="fa-solid fa-trash"></i><span>លុប</span>
+            </button>
+        </div>` : '';
+
+    return `
+        <article class="modern-notif-card" data-message-id="${escapeHtml(doc.id)}">
+            <div class="modern-notif-card-icon"><i class="fa-solid fa-bullhorn"></i></div>
+            <div class="modern-notif-card-main">
+                <div class="modern-notif-card-top">
+                    <span class="modern-notif-card-label">ព័ត៌មានថ្មីៗ</span>
+                    <span class="modern-notif-card-time">${dateStr}${editedLabel}</span>
+                </div>
+                <div class="modern-notif-message-text">${escapeHtml(data.text || '')}</div>
+                ${adminActions}
+            </div>
+        </article>`;
+}
+
 function loadModernAdminMessages() {
-    db.collection('messages').orderBy('createdAt', 'desc').limit(30).onSnapshot(snapshot => {
+    const container = document.getElementById('modNewsList');
+    if (!container) return;
+    if (modernNotifMessagesUnsubscribe) modernNotifMessagesUnsubscribe();
+
+    if (!container.dataset.actionsBound) {
+        container.addEventListener('click', event => {
+            const button = event.target.closest('[data-message-action]');
+            if (!button || !container.contains(button)) return;
+            if (button.dataset.messageAction === 'edit') editModernAdminMessage(button);
+            if (button.dataset.messageAction === 'delete') {
+                const card = button.closest('[data-message-id]');
+                if (card) deleteModernAdminMessage(card.dataset.messageId);
+            }
+        });
+        container.dataset.actionsBound = 'true';
+    }
+
+    modernNotifMessagesUnsubscribe = db.collection('messages').orderBy('createdAt', 'desc').limit(30).onSnapshot(snapshot => {
         const container = document.getElementById('modNewsList');
         if(!container) return;
         
         if (snapshot.empty) {
             container.innerHTML = `
-                <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; flex: 1; color: var(--text-muted);">
-                    <div style="width: 80px; height: 80px; background: var(--card-bg); border-radius: 50%; display: flex; justify-content: center; align-items: center; margin-bottom: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.05);">
-                        <i class="fa-regular fa-bell-slash" style="font-size: 2rem; color: var(--border);"></i>
-                    </div>
-                    <div style="font-size: 1.1rem; font-weight: 700; color: var(--text);">គ្មានព័ត៌មានទេ</div>
-                    <div style="font-size: 0.85rem; margin-top: 5px;">ព័ត៌មានថ្មីៗនឹងបង្ហាញនៅទីនេះ</div>
+                <div class="modern-notif-state">
+                    <i class="fa-regular fa-bell-slash"></i>
+                    <strong>គ្មានព័ត៌មានទេ</strong>
+                    <span>ព័ត៌មានថ្មីៗនឹងបង្ហាញនៅទីនេះ។</span>
                 </div>`;
             return;
         }
@@ -1252,31 +1392,17 @@ function loadModernAdminMessages() {
                 const khmerMonths = ["មករា", "កុម្ភៈ", "មីនា", "មេសា", "ឧសភា", "មិថុនា", "កក្កដា", "សីហា", "កញ្ញា", "តុលា", "វិច្ឆិកា", "ធ្នូ"];
                 dateStr = d.getDate() + ' ' + khmerMonths[d.getMonth()] + ' ' + d.getFullYear() + ' • ' + d.toLocaleTimeString('km-KH', {hour: '2-digit', minute:'2-digit'});
             }
-            
-            html += `
-                <div style="background: var(--card-bg); border-radius: 18px; padding: 18px; display: flex; gap: 15px; align-items: flex-start; box-shadow: 0 4px 15px rgba(0,0,0,0.03); border: 1px solid var(--border);">
-                    <div style="background: rgba(37,99,235,0.1); color: var(--primary); width: 45px; height: 45px; border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.2rem;">
-                        <i class="fa-solid fa-bullhorn"></i>
-                    </div>
-                    <div>
-                        <div style="font-size: 0.95rem; color: var(--text); font-weight: 700; margin-bottom: 4px; line-height: 1.4;">${escapeHtml(data.text)}</div>
-                        <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">${dateStr}</div>
-                    </div>
-                </div>
-            `;
+            html += renderModernNotificationMessage(doc, dateStr);
         });
         container.innerHTML = html;
     }, error => {
-        const container = document.getElementById('modNewsList');
-        if(container) {
-            container.innerHTML = `
-                <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; flex: 1; color: var(--text-muted);">
-                    <div style="width: 80px; height: 80px; background: var(--card-bg); border-radius: 50%; display: flex; justify-content: center; align-items: center; margin-bottom: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.05);">
-                        <i class="fa-regular fa-bell-slash" style="font-size: 2rem; color: var(--border);"></i>
-                    </div>
-                    <div style="font-size: 1.1rem; font-weight: 700; color: var(--text);">គ្មានព័ត៌មានទេ</div>
-                </div>`;
-        }
+        console.error('Unable to load notification messages:', error);
+        container.innerHTML = `
+            <div class="modern-notif-state">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <strong>មិនអាចទាញយកព័ត៌មានបានទេ</strong>
+                <span>សូមពិនិត្យអ៊ីនធឺណិត ហើយបើកផ្ទាំងនេះម្ដងទៀត។</span>
+            </div>`;
     });
 }
 

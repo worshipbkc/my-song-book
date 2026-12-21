@@ -991,6 +991,11 @@ function updateUIRoles() {
     } else {
         body.classList.remove('editor-authorized');
     }
+    if (isAdmin) {
+        body.classList.add('admin-authorized');
+    } else {
+        body.classList.remove('admin-authorized');
+    }
     
     if (document.getElementById('viewSettings').classList.contains('active')) renderSettingsView();
     renderSongsListOnly();
