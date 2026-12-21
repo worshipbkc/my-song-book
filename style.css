@@ -4829,7 +4829,7 @@ body.no-scroll.modern-notif-open {
     left: 0;
     z-index: 20;
     display: grid;
-    width: min(340px, 100%);
+    width: min(300px, calc(100vw - 48px));
     gap: 7px;
     margin: 0 0 9px;
     padding: 10px;
@@ -4849,7 +4849,7 @@ body.no-scroll.modern-notif-open {
     background: var(--card-bg);
     color: var(--text);
     font-family: 'Kantumruy Pro', sans-serif;
-    font-size: 0.82rem;
+    font-size: 16px !important;
 }
 
 .modern-notif-mention-panel input:focus,
@@ -4861,6 +4861,15 @@ body.no-scroll.modern-notif-open {
     color: var(--text-muted);
     font-size: 0.7rem;
     font-weight: 700;
+}
+
+.modern-notif-mention-status {
+    display: grid;
+    gap: 7px;
+}
+
+.modern-notif-mention-status[hidden] {
+    display: none !important;
 }
 
 .modern-notif-mention-results {

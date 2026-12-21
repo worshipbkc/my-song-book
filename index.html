@@ -27,7 +27,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=20261221e">
+    <link rel="stylesheet" href="style.css?v=20261221f">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
@@ -883,11 +883,13 @@
                     <div id="modSongMentionPanel" class="modern-notif-mention-panel" hidden>
                         <input id="modSongMentionSearch" type="search" placeholder="ស្វែងរកបទចម្រៀង..." oninput="searchModernSongMentions(this.value)" autocomplete="off" aria-label="ស្វែងរកបទចម្រៀងដើម្បីភ្ជាប់">
                         <div id="modSongMentionResults" class="modern-notif-mention-results" hidden></div>
-                        <label for="modSongStatusSelect">ស្ថានភាពបទចម្រៀង</label>
-                        <select id="modSongStatusSelect">
-                            <option value="updated">✅ បានកែ / បានធ្វើបច្ចុប្បន្នភាព</option>
-                            <option value="pending">⏳ មិនទាន់កែ</option>
-                        </select>
+                        <div id="modSongMentionStatus" class="modern-notif-mention-status" hidden>
+                            <label for="modSongStatusSelect">ស្ថានភាពបទចម្រៀង</label>
+                            <select id="modSongStatusSelect">
+                                <option value="updated">✅ បានកែ / បានធ្វើបច្ចុប្បន្នភាព</option>
+                                <option value="pending">⏳ មិនទាន់កែ</option>
+                            </select>
+                        </div>
                     </div>
                     <div class="modern-notif-chat-input">
                         <div class="modern-notif-mention-tools">
@@ -922,7 +924,7 @@
     </div>
 </div>
 <script src="language.js"></script>
-<script src="ui-features.js?v=20261221e"></script>
+<script src="ui-features.js?v=20261221f"></script>
 <script src="player.js?v=20261215b"></script>
 <script src="tuner.js"></script>
 <script src="admin.js"></script>

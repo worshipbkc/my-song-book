@@ -121,6 +121,58 @@ test('notification cards show the linked song status and one overflow menu', () 
     assert.match(card, /data-message-action="delete"/);
 });
 
+test('opening the song mention picker does not focus and zoom the search field', () => {
+    let composerClick;
+    let focusCalls = 0;
+    const panel = { hidden: true };
+    const search = {
+        value: 'old query',
+        focus() {
+            focusCalls++;
+        }
+    };
+    const results = { hidden: false, innerHTML: 'old results' };
+    const toggle = { setAttribute() {} };
+    const composer = {
+        addEventListener(type, handler) {
+            if (type === 'click') composerClick = handler;
+        }
+    };
+    const elements = {
+        modAdminMsgComposer: composer,
+        modSongMentionResults: results,
+        modSongMentionToggle: toggle,
+        modSongMentionPanel: panel,
+        modSongMentionSearch: search
+    };
+    const actionContext = vm.createContext({
+        document: {
+            addEventListener() {},
+            getElementById(id) {
+                return elements[id] || null;
+            }
+        },
+        window: {},
+        console
+    });
+    vm.runInContext(source, actionContext);
+    vm.runInContext('setupModernNotifComposer()', actionContext);
+
+    composerClick({
+        target: {
+            closest(selector) {
+                return selector === '#modSongMentionToggle' ? toggle : null;
+            }
+        }
+    });
+
+    assert.equal(panel.hidden, false);
+    assert.equal(search.value, '');
+    assert.equal(results.hidden, true);
+    assert.equal(results.innerHTML, '');
+    assert.equal(focusCalls, 0);
+});
+
 test('editing a notification updates its existing Firestore document', async () => {
     const calls = [];
     const elements = {

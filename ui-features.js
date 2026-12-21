@@ -1243,7 +1243,13 @@ function setupModernNotifComposer() {
             const isOpening = panel.hidden;
             panel.hidden = !isOpening;
             toggle.setAttribute('aria-expanded', String(isOpening));
-            if (isOpening) document.getElementById('modSongMentionSearch').focus();
+            if (isOpening) {
+                const search = document.getElementById('modSongMentionSearch');
+                const results = document.getElementById('modSongMentionResults');
+                search.value = '';
+                results.hidden = true;
+                results.innerHTML = '';
+            }
             return;
         }
 
@@ -1257,12 +1263,18 @@ function setupModernNotifComposer() {
         if (result && mentionResults.contains(result)) {
             const song = (Array.isArray(songsList) ? songsList : [])
                 .find(item => item.id === result.dataset.songMentionId);
-            if (song) setModernSongMention(song);
+            if (song) setModernSongMention(song, true);
         }
     });
 
     document.addEventListener('click', event => {
         if (event.target.closest('.modern-notif-card-menu')) return;
+        if (!event.target.closest('#modAdminMsgComposer')) {
+            const mentionPanel = document.getElementById('modSongMentionPanel');
+            const mentionToggle = document.getElementById('modSongMentionToggle');
+            if (mentionPanel) mentionPanel.hidden = true;
+            if (mentionToggle) mentionToggle.setAttribute('aria-expanded', 'false');
+        }
         document.querySelectorAll('.modern-notif-card-menu.is-open').forEach(menu => {
             menu.classList.remove('is-open');
             const button = menu.querySelector('[data-message-action="menu"]');
@@ -1310,7 +1322,7 @@ function searchModernSongMentions(query) {
     results.hidden = false;
 }
 
-function setModernSongMention(song) {
+function setModernSongMention(song, keepPickerOpen = false) {
     pendingModernSongMention = song
         ? { id: String(song.id), title: String(song.title || '') }
         : null;
@@ -1321,6 +1333,7 @@ function setModernSongMention(song) {
     const results = document.getElementById('modSongMentionResults');
     const selection = document.getElementById('modSongMentionSelection');
     const title = document.getElementById('modSongMentionTitle');
+    const statusFields = document.getElementById('modSongMentionStatus');
 
     if (results) {
         results.hidden = true;
@@ -1328,9 +1341,10 @@ function setModernSongMention(song) {
     }
     if (search) search.value = '';
     if (selection) selection.hidden = !pendingModernSongMention;
+    if (statusFields) statusFields.hidden = !pendingModernSongMention;
     if (title && pendingModernSongMention) title.textContent = pendingModernSongMention.title;
-    if (panel && pendingModernSongMention) panel.hidden = true;
-    if (toggle) toggle.setAttribute('aria-expanded', 'false');
+    if (panel) panel.hidden = !pendingModernSongMention || !keepPickerOpen;
+    if (toggle) toggle.setAttribute('aria-expanded', String(Boolean(pendingModernSongMention && keepPickerOpen)));
     if (!pendingModernSongMention) {
         const status = document.getElementById('modSongStatusSelect');
         if (status) status.value = 'updated';
@@ -1498,10 +1512,12 @@ function cancelModernMessageEdit() {
     const mentionPanel = document.getElementById('modSongMentionPanel');
     const mentionSelection = document.getElementById('modSongMentionSelection');
     const mentionToggle = document.getElementById('modSongMentionToggle');
+    const mentionStatus = document.getElementById('modSongMentionStatus');
     const songStatus = document.getElementById('modSongStatusSelect');
     if (mentionPanel) mentionPanel.hidden = true;
     if (mentionSelection) mentionSelection.hidden = true;
     if (mentionToggle) mentionToggle.setAttribute('aria-expanded', 'false');
+    if (mentionStatus) mentionStatus.hidden = true;
     if (songStatus) songStatus.value = 'updated';
     updateModernNotifCharacterCount();
 }
