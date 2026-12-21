@@ -1357,6 +1357,7 @@ function getModernSongMentionStatus() {
 }
 
 function switchModernTab(tabName) {
+    document.getElementById('modernNotifScreen').dataset.activeTab = tabName;
     const btnNews = document.getElementById('modTabNews');
     const btnSongs = document.getElementById('modTabSongs');
     const contentNews = document.getElementById('modContentNews');

@@ -4420,7 +4420,7 @@ body.no-scroll.modern-notif-open {
     min-height: 0;
     overscroll-behavior: none;
     margin: 0 auto;
-    padding: 20px 20px calc(12px + env(safe-area-inset-bottom));
+    padding: 16px 20px 8px;
     overflow: hidden;
 }
 
@@ -4428,6 +4428,23 @@ body.no-scroll.modern-notif-open {
     flex: 1;
     flex-direction: column;
     min-height: 0;
+}
+
+#modernNotifScreen[data-active-tab="songs"] #modernNotifComposerDock {
+    display: none !important;
+}
+
+.modern-notif-bottom-dock {
+    flex: 0 0 auto;
+    flex-direction: column;
+    width: 100%;
+    max-width: 650px;
+    margin: 0 auto;
+    padding: 8px 20px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--bg-glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
 }
 
 .modern-notif-list {
@@ -4444,7 +4461,7 @@ body.no-scroll.modern-notif-open {
     display: flex;
     flex: 0 0 auto;
     align-items: stretch;
-    margin-top: 8px;
+    margin-top: 0;
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -4957,6 +4974,10 @@ body.no-scroll.modern-notif-open {
 
 @media (max-width: 420px) {
     .modern-notif-content {
+        padding: 12px 14px 6px;
+    }
+
+    .modern-notif-bottom-dock {
         padding-right: 14px;
         padding-left: 14px;
     }
@@ -4974,7 +4995,7 @@ body.no-scroll.modern-notif-open {
     }
 
     .modern-notif-composer {
-        margin-top: 7px;
+        margin-top: 0;
     }
 
     .modern-notif-chat-input {
