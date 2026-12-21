@@ -5124,3 +5124,13 @@ body.no-scroll.modern-notif-open {
 .modern-notif-screen.keyboard-open .modern-notif-content {
     padding-bottom: 8px;
 }
+
+button:focus-visible,
+a[href]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}

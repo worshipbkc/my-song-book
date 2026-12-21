@@ -4,6 +4,36 @@ function requireEditorAccess() {
     return false;
 }
 
+function normalizeSongDuplicateValue(value) {
+    return String(value || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+}
+
+async function findDuplicateSongTitles(album, titles, excludedSongId = '') {
+    const snapshot = await db.collection('songs').where('album', '==', album).get();
+    const existingTitles = new Set(
+        snapshot.docs
+            .filter(doc => doc.id !== excludedSongId)
+            .map(doc => normalizeSongDuplicateValue(doc.data().title))
+            .filter(Boolean)
+    );
+    const seenTitles = new Set(existingTitles);
+
+    return titles.filter(title => {
+        const key = normalizeSongDuplicateValue(title);
+        if (!key) return false;
+        if (seenTitles.has(key)) return true;
+        seenTitles.add(key);
+        return false;
+    });
+}
+
+function showDuplicateSongWarning(duplicateCount) {
+    const message = duplicateCount === 1
+        ? 'មានបទចំណងជើងដូចគ្នាក្នុង Album នេះរួចហើយ។ សូមពិនិត្យមើល។'
+        : `មានចំណងជើងបទស្ទួន ${duplicateCount} ក្នុង Album នេះ។ សូមពិនិត្យមើល។`;
+    showToast(message, 'warning');
+}
+
 async function addNewAlbum() {
     if (!requireEditorAccess()) return;
     const albumName = prompt("បញ្ចូលឈ្មោះ Album ថ្មី៖");
@@ -87,6 +117,17 @@ async function handleBatchSaveSongs() {
     const album = document.getElementById('batchAlbumSelect').value; const artist = document.getElementById('batchArtist').value.trim(); const saveBtn = document.getElementById('batchSaveBtn'); const previewInfo = document.getElementById('batchPreviewInfo');
     if (batchImagesArray.length === 0) return; saveBtn.disabled = true;
     try {
+        const titles = batchImagesArray.map(item => item.name);
+        if (titles.some(title => !normalizeSongDuplicateValue(title))) {
+            showToast('មានឈ្មោះឯកសារទទេ។ សូមប្តូរឈ្មោះរូបភាពមុនបញ្ចូល។', 'warning');
+            return;
+        }
+        const duplicates = await findDuplicateSongTitles(album, titles);
+        if (duplicates.length > 0) {
+            showDuplicateSongWarning(duplicates.length);
+            return;
+        }
+
         let count = 0; const batch = db.batch();
         for (const item of batchImagesArray) {
             count++; previewInfo.innerText = `Upload (${count}/${batchImagesArray.length})...`;
@@ -123,12 +164,23 @@ async function handleAddSong(e) {
     const directUrl = document.getElementById('songImageUrlDirect').value.trim();
     const lyrics = document.getElementById('songLyricsInput').value; 
     
+    if (!album || !title) {
+        showToast('សូមបញ្ចូលចំណងជើងបទ និងជ្រើសរើស Album។', 'warning');
+        return;
+    }
+
     if (!selectedImageBase64 && !directUrl && !lyrics.trim()) { 
         showToast('សូមជ្រើសរើសរូបភាព ឬវាយអត្ថបទបញ្ជូល', 'warning'); return; 
     }
     
     const saveBtn = document.getElementById('saveBtn'); saveBtn.disabled = true; saveBtn.innerText = 'កំពុងរក្សាទុក...';
     try {
+        const duplicates = await findDuplicateSongTitles(album, [title]);
+        if (duplicates.length > 0) {
+            showDuplicateSongWarning(duplicates.length);
+            return;
+        }
+
         let finalImageUrl = directUrl; 
         if (selectedImageBase64) finalImageUrl = await uploadToCloudinary(selectedImageBase64);
         
@@ -186,6 +238,18 @@ async function handleUpdateSong(e) {
     
     const updateBtn = document.getElementById('updateBtn'); updateBtn.disabled = true; updateBtn.innerText = 'កំពុងរក្សាទុក...';
     try {
+        const originalSong = songsList.find(song => song.id === id);
+        const titleUnchanged = originalSong &&
+            normalizeSongDuplicateValue(originalSong.title) === normalizeSongDuplicateValue(title) &&
+            normalizeSongDuplicateValue(originalSong.album) === normalizeSongDuplicateValue(album);
+        if (!titleUnchanged) {
+            const duplicates = await findDuplicateSongTitles(album, [title], id);
+            if (duplicates.length > 0) {
+                showDuplicateSongWarning(duplicates.length);
+                return;
+            }
+        }
+
         const updateData = { album, title, artist, songKey, mediaUrl, lyrics, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
         if (selectedEditImageBase64) { 
             updateBtn.innerText = 'Upload រូបភាពថ្មី...'; 
