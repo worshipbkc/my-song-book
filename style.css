@@ -4500,6 +4500,10 @@ body.no-scroll.modern-notif-open {
     display: flex !important;
 }
 
+#modernNotifScreen.keyboard-open #modernNotifComposerDock {
+    padding-bottom: 8px;
+}
+
 .modern-notif-chat-panel-header {
     display: flex;
     align-items: center;
@@ -4635,6 +4639,7 @@ body.no-scroll.modern-notif-open {
     flex: 0 0 42px;
     width: 42px;
     height: 42px;
+    align-self: center;
     background: var(--primary);
     color: #fff;
     border-radius: 50%;
@@ -4685,6 +4690,7 @@ body.no-scroll.modern-notif-open {
 .modern-notif-mention-tools {
     display: flex;
     flex: 0 0 auto;
+    align-self: center;
     flex-wrap: nowrap;
     align-items: center;
     gap: 4px;

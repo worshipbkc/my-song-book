@@ -154,6 +154,56 @@ test('notification uses full dynamic viewport except while the keyboard is open'
     assert.equal(properties['--modern-notif-viewport-height'], '600px');
     assert.equal(properties['--modern-notif-viewport-top'], '15px');
     assert.equal(screen.classList['keyboard-open'], true);
+
+    actionContext.document.activeElement = mentionSearch;
+    viewport.height = 560;
+    viewport.offsetTop = 24;
+    vm.runInContext('syncModernNotifViewport()', actionContext);
+    assert.equal(properties['--modern-notif-viewport-height'], '560px');
+    assert.equal(properties['--modern-notif-viewport-top'], '24px');
+});
+
+test('notification chat opens from the floating control and closes cleanly', () => {
+    const calls = [];
+    const screen = {
+        dataset: { activeTab: 'news' },
+        classList: {
+            add(name) {
+                calls.push(['add', name]);
+            },
+            remove(name) {
+                calls.push(['remove', name]);
+            }
+        }
+    };
+    const button = {
+        setAttribute(name, value) {
+            calls.push(['attribute', name, value]);
+        }
+    };
+    const actionContext = vm.createContext({
+        document: {
+            activeElement: {},
+            addEventListener() {},
+            getElementById(id) {
+                return id === 'modernNotifScreen' ? screen :
+                    id === 'modernNotifChatFab' ? button : null;
+            }
+        },
+        window: {},
+        console
+    });
+    vm.runInContext(source, actionContext);
+
+    vm.runInContext('openModernNotifComposer()', actionContext);
+    vm.runInContext('closeModernNotifComposer()', actionContext);
+
+    assert.deepEqual(calls, [
+        ['add', 'chat-open'],
+        ['attribute', 'aria-expanded', 'true'],
+        ['remove', 'chat-open'],
+        ['attribute', 'aria-expanded', 'false']
+    ]);
 });
 
 test('notification message content is escaped before rendering', () => {
