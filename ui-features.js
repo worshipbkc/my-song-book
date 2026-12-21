@@ -487,6 +487,31 @@ function wrapCanvasText(ctx, text, maxWidth) {
     return lines;
 }
 
+function splitPlaylistTitleByScript(text) {
+    const khmerParts = [];
+    const otherParts = [];
+
+    String(text || '').trim().split(/\s+/).forEach(word => {
+        let part = '';
+        let partIsKhmer = null;
+        const graphemes = word.match(/\P{M}\p{M}*/gu) || Array.from(word);
+
+        graphemes.forEach(grapheme => {
+            const isKhmer = /[\u1780-\u17FF]/.test(grapheme);
+            if (part && isKhmer !== partIsKhmer) {
+                (partIsKhmer ? khmerParts : otherParts).push(part);
+                part = '';
+            }
+            part += grapheme;
+            partIsKhmer = isKhmer;
+        });
+
+        if (part) (partIsKhmer ? khmerParts : otherParts).push(part);
+    });
+
+    return [khmerParts.join(' '), otherParts.join(' ')].filter(Boolean);
+}
+
 function drawPlaylistPdfFooter(ctx, pageSize, colors, pageNumber, totalPages, playlistName) {
     const { width, height } = pageSize;
     const footerY = height - 82;
@@ -600,15 +625,17 @@ function createPlaylistPdfCoverPage(playlistName, songCount, mode, pageSize, tot
     ctx.fillStyle = colors.text;
     let titleFontSize = 62;
     let titleLines;
+    const titleParts = splitPlaylistTitleByScript(playlistName);
     do {
         ctx.font = `bold ${titleFontSize}px "Kantumruy Pro", sans-serif`;
-        titleLines = wrapCanvasText(ctx, playlistName, width - 180);
+        titleLines = titleParts.flatMap(part => wrapCanvasText(ctx, part, width - 180));
         if (titleLines.length <= 3 || titleFontSize <= 34) break;
         titleFontSize = Math.max(34, titleFontSize - 6);
     } while (true);
 
     const titleLineHeight = titleFontSize * 1.32;
     const titleStartY = height * 0.5 - ((titleLines.length - 1) * titleLineHeight) / 2;
+    ctx.textAlign = 'center';
     titleLines.forEach((line, index) => {
         ctx.fillText(line, width / 2, titleStartY + index * titleLineHeight, width - 180);
     });
