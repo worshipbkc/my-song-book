@@ -97,6 +97,65 @@ test('notification screen is moved out of transformed app views before opening',
     assert.equal(screen.parentElement, body);
 });
 
+test('notification uses full dynamic viewport except while the keyboard is open', () => {
+    const properties = {
+        '--modern-notif-viewport-height': '700px',
+        '--modern-notif-viewport-top': '10px'
+    };
+    const screen = {
+        style: {
+            display: 'flex',
+            setProperty(name, value) {
+                properties[name] = value;
+            },
+            removeProperty(name) {
+                delete properties[name];
+            }
+        },
+        classList: {
+            toggle(name, enabled) {
+                this[name] = enabled;
+            }
+        }
+    };
+    const messageInput = {};
+    const mentionSearch = {};
+    const viewport = { height: 780, offsetTop: 0 };
+    const elements = {
+        modernNotifScreen: screen,
+        modAdminMsgInput: messageInput,
+        modSongMentionSearch: mentionSearch
+    };
+    const actionContext = vm.createContext({
+        document: {
+            activeElement: null,
+            addEventListener() {},
+            getElementById(id) {
+                return elements[id] || null;
+            }
+        },
+        window: {
+            visualViewport: viewport,
+            screen: { height: 1000 },
+            innerHeight: 900
+        },
+        console
+    });
+    vm.runInContext(source, actionContext);
+
+    vm.runInContext('syncModernNotifViewport()', actionContext);
+    assert.equal(properties['--modern-notif-viewport-height'], undefined);
+    assert.equal(screen.classList['keyboard-open'], false);
+
+    actionContext.document.activeElement = messageInput;
+    viewport.height = 600;
+    viewport.offsetTop = 15;
+    vm.runInContext('syncModernNotifViewport()', actionContext);
+    assert.equal(properties['--modern-notif-viewport-height'], '600px');
+    assert.equal(properties['--modern-notif-viewport-top'], '15px');
+    assert.equal(screen.classList['keyboard-open'], true);
+});
+
 test('notification message content is escaped before rendering', () => {
     const card = vm.runInContext(
         'renderModernNotificationMessage({ id: "notice-2", data: () => ({ text: "<script>alert(1)</script>" }) }, "ថ្ងៃនេះ")',

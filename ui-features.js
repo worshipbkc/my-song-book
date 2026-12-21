@@ -61,14 +61,20 @@ function syncModernNotifViewport() {
     const viewportHeight = viewport ? viewport.height : window.innerHeight;
     const viewportTop = viewport ? viewport.offsetTop : 0;
     const messageInput = document.getElementById('modAdminMsgInput');
+    const mentionSearch = document.getElementById('modSongMentionSearch');
     const screenHeight = window.screen ? window.screen.height : window.innerHeight;
+    const isComposerInputFocused = document.activeElement === messageInput ||
+        document.activeElement === mentionSearch;
+    const keyboardOpen = Boolean(isComposerInputFocused && viewportHeight < screenHeight * 0.78);
 
-    screen.style.setProperty('--modern-notif-viewport-height', `${viewportHeight}px`);
-    screen.style.setProperty('--modern-notif-viewport-top', `${viewportTop}px`);
-    screen.classList.toggle(
-        'keyboard-open',
-        Boolean(messageInput && document.activeElement === messageInput && viewportHeight < screenHeight * 0.78)
-    );
+    if (keyboardOpen) {
+        screen.style.setProperty('--modern-notif-viewport-height', `${viewportHeight}px`);
+        screen.style.setProperty('--modern-notif-viewport-top', `${viewportTop}px`);
+    } else {
+        screen.style.removeProperty('--modern-notif-viewport-height');
+        screen.style.removeProperty('--modern-notif-viewport-top');
+    }
+    screen.classList.toggle('keyboard-open', keyboardOpen);
 }
 
 function setupModernNotifViewport() {
@@ -80,15 +86,16 @@ function setupModernNotifViewport() {
         window.addEventListener('resize', syncModernNotifViewport);
 
         const messageInput = document.getElementById('modAdminMsgInput');
-        if (messageInput) {
-            messageInput.addEventListener('focus', () => {
+        const mentionSearch = document.getElementById('modSongMentionSearch');
+        [messageInput, mentionSearch].filter(Boolean).forEach(input => {
+            input.addEventListener('focus', () => {
                 syncModernNotifViewport();
                 setTimeout(syncModernNotifViewport, 250);
                 setTimeout(syncModernNotifViewport, 500);
             });
-            messageInput.addEventListener('blur', () => setTimeout(syncModernNotifViewport, 100));
-            messageInput.addEventListener('input', updateModernNotifCharacterCount);
-        }
+            input.addEventListener('blur', () => setTimeout(syncModernNotifViewport, 100));
+        });
+        if (messageInput) messageInput.addEventListener('input', updateModernNotifCharacterCount);
 
         modernNotifViewportListenersAttached = true;
     }
