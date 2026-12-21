@@ -44,3 +44,13 @@ test('two-column exports keep landscape pages for portrait source images', () =>
     assert.equal(pageSize.width, 1527);
     assert.equal(pageSize.height, 1080);
 });
+
+test('long playlist titles without spaces wrap within the available width', () => {
+    const lines = vm.runInContext(
+        'wrapCanvasText({ measureText: text => ({ width: Array.from(text).length }) }, "LongPlaylistTitle", 5)',
+        context
+    );
+
+    assert.deepEqual(Array.from(lines), ['LongP', 'layli', 'stTit', 'le']);
+    assert.ok(lines.every(line => Array.from(line).length <= 5));
+});

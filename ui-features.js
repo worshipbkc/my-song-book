@@ -452,11 +452,34 @@ function wrapCanvasText(ctx, text, maxWidth) {
 
     words.forEach(word => {
         const candidate = line ? `${line} ${word}` : word;
-        if (line && ctx.measureText(candidate).width > maxWidth) {
-            lines.push(line);
-            line = word;
-        } else {
+        if (ctx.measureText(candidate).width <= maxWidth) {
             line = candidate;
+            return;
+        }
+
+        if (line) {
+            lines.push(line);
+            line = '';
+        }
+
+        if (ctx.measureText(word).width <= maxWidth) {
+            line = word;
+            return;
+        }
+
+        const graphemes = word.match(/\P{M}\p{M}*/gu) || Array.from(word);
+        graphemes.forEach(grapheme => {
+            const nextLine = line + grapheme;
+            if (line && ctx.measureText(nextLine).width > maxWidth) {
+                lines.push(line);
+                line = grapheme;
+            } else {
+                line = nextLine;
+            }
+        });
+        if (ctx.measureText(line).width > maxWidth) {
+            lines.push(line);
+            line = '';
         }
     });
 
