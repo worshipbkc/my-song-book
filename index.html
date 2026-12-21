@@ -27,7 +27,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=20261221i">
+    <link rel="stylesheet" href="style.css?v=20261221j">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
@@ -885,8 +885,19 @@
         
     </div>
 
-    <!-- Bottom dock remains separate from the scrollable notification feed. -->
+    <button id="modernNotifChatBackdrop" class="modern-notif-chat-backdrop" type="button" aria-label="បិទផ្ទាំងសរសេរសារ" onclick="closeModernNotifComposer()"></button>
+    <button id="modernNotifChatFab" class="admin-only modern-notif-chat-fab" type="button" aria-label="បើកផ្ទាំងសរសេរសារ" aria-controls="modernNotifComposerDock" aria-expanded="false" title="សរសេរការជូនដំណឹង" onclick="openModernNotifComposer()">
+        <i class="fa-solid fa-comment-dots"></i>
+    </button>
+
+    <!-- Bottom chat panel is separate from the scrollable notification feed. -->
     <div id="modernNotifComposerDock" class="admin-only modern-notif-bottom-dock">
+        <div class="modern-notif-chat-panel-header">
+            <div><i class="fa-solid fa-bullhorn"></i><span>សរសេរព័ត៌មានជូនដំណឹង</span></div>
+            <button type="button" aria-label="បិទផ្ទាំងសរសេរសារ" onclick="closeModernNotifComposer()">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
         <div id="modAdminMsgComposer" class="modern-notif-composer">
             <div class="modern-notif-composer-field">
                 <div id="modSongMentionPanel" class="modern-notif-mention-panel" hidden>
@@ -926,7 +937,7 @@
     </div>
 </div>
 <script src="language.js"></script>
-<script src="ui-features.js?v=20261221h"></script>
+<script src="ui-features.js?v=20261221j"></script>
 <script src="player.js?v=20261215b"></script>
 <script src="tuner.js"></script>
 <script src="admin.js"></script>

@@ -4434,17 +4434,110 @@ body.no-scroll.modern-notif-open {
     display: none !important;
 }
 
-.modern-notif-bottom-dock {
-    flex: 0 0 auto;
+#modernNotifScreen[data-active-tab="songs"] #modernNotifChatFab,
+#modernNotifScreen.chat-open #modernNotifChatFab {
+    display: none !important;
+}
+
+.modern-notif-chat-fab {
+    position: absolute;
+    right: max(20px, calc((100vw - 650px) / 2 + 20px));
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    z-index: 18;
+    width: 58px;
+    height: 58px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary), #1d4ed8);
+    color: #fff;
+    font-size: 1.35rem;
+    box-shadow: 0 7px 20px rgba(37, 99, 235, 0.32);
+    cursor: pointer;
+    transition: transform 0.16s, box-shadow 0.16s;
+}
+
+.modern-notif-chat-fab:active {
+    transform: scale(0.94);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.26);
+}
+
+.modern-notif-chat-backdrop {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 17;
+    border: 0;
+    background: rgba(15, 23, 42, 0.22);
+}
+
+#modernNotifScreen.chat-open .modern-notif-chat-backdrop {
+    display: block;
+}
+
+#modernNotifScreen #modernNotifComposerDock {
+    display: none !important;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
     flex-direction: column;
     width: 100%;
     max-width: 650px;
     margin: 0 auto;
-    padding: 8px 20px calc(10px + env(safe-area-inset-bottom));
+    padding: 10px 20px calc(12px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--border);
     background: var(--bg-glass);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 -12px 32px rgba(15, 23, 42, 0.12);
+    animation: modern-notif-chat-rise 0.2s ease-out both;
+}
+
+#modernNotifScreen.chat-open #modernNotifComposerDock {
+    display: flex !important;
+}
+
+.modern-notif-chat-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+    color: var(--text);
+    font-size: 0.86rem;
+    font-weight: 800;
+}
+
+.modern-notif-chat-panel-header > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.modern-notif-chat-panel-header > div i {
+    color: var(--primary);
+}
+
+.modern-notif-chat-panel-header button {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--card-bg);
+    color: var(--text-muted);
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+@keyframes modern-notif-chat-rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 .modern-notif-list {
@@ -4987,6 +5080,11 @@ body.no-scroll.modern-notif-open {
     .modern-notif-bottom-dock {
         padding-right: 14px;
         padding-left: 14px;
+    }
+
+    .modern-notif-chat-fab {
+        right: 18px;
+        bottom: calc(18px + env(safe-area-inset-bottom));
     }
 
     .modern-notif-card {

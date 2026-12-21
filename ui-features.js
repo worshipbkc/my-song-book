@@ -1206,6 +1206,9 @@ function openModernNotifScreen() {
     const screen = document.getElementById('modernNotifScreen');
     lockModernNotifBackgroundScroll();
     portalModernNotifScreen(screen);
+    screen.classList.remove('chat-open');
+    const chatButton = document.getElementById('modernNotifChatFab');
+    if (chatButton) chatButton.setAttribute('aria-expanded', 'false');
     screen.style.display = 'flex';
     document.body.classList.add('no-scroll');
     document.body.classList.add('modern-notif-open');
@@ -1221,8 +1224,7 @@ function openModernNotifScreen() {
 
 function closeModernNotifScreen() {
     const screen = document.getElementById('modernNotifScreen');
-    const messageInput = document.getElementById('modAdminMsgInput');
-    if (messageInput && document.activeElement === messageInput) messageInput.blur();
+    closeModernNotifComposer();
     if (modernNotifMessagesUnsubscribe) {
         modernNotifMessagesUnsubscribe();
         modernNotifMessagesUnsubscribe = null;
@@ -1234,6 +1236,26 @@ function closeModernNotifScreen() {
     document.body.classList.remove('no-scroll');
     document.body.classList.remove('modern-notif-open');
     unlockModernNotifBackgroundScroll();
+}
+
+function openModernNotifComposer() {
+    const screen = document.getElementById('modernNotifScreen');
+    if (screen.dataset.activeTab !== 'news') return;
+    screen.classList.add('chat-open');
+    document.getElementById('modernNotifChatFab').setAttribute('aria-expanded', 'true');
+}
+
+function closeModernNotifComposer() {
+    const screen = document.getElementById('modernNotifScreen');
+    const messageInput = document.getElementById('modAdminMsgInput');
+    const mentionSearch = document.getElementById('modSongMentionSearch');
+    const activeElement = document.activeElement;
+    if (activeElement && (activeElement === messageInput || activeElement === mentionSearch)) {
+        activeElement.blur();
+    }
+    if (screen) screen.classList.remove('chat-open');
+    const chatButton = document.getElementById('modernNotifChatFab');
+    if (chatButton) chatButton.setAttribute('aria-expanded', 'false');
 }
 
 function setupModernNotifComposer() {
@@ -1364,6 +1386,7 @@ function getModernSongMentionStatus() {
 }
 
 function switchModernTab(tabName) {
+    if (tabName === 'songs') closeModernNotifComposer();
     document.getElementById('modernNotifScreen').dataset.activeTab = tabName;
     const btnNews = document.getElementById('modTabNews');
     const btnSongs = document.getElementById('modTabSongs');
