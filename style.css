@@ -4404,6 +4404,7 @@ body.no-scroll.modern-notif-open {
     flex-direction: column;
     overflow: hidden;
     background: var(--bg);
+    overscroll-behavior: none;
 }
 
 .modern-notif-header {
@@ -4417,6 +4418,7 @@ body.no-scroll.modern-notif-open {
     width: 100%;
     max-width: 650px;
     min-height: 0;
+    overscroll-behavior: none;
     margin: 0 auto;
     padding: 20px 20px calc(12px + env(safe-area-inset-bottom));
     overflow: hidden;
@@ -4433,104 +4435,108 @@ body.no-scroll.modern-notif-open {
     min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
 }
 
 .modern-notif-composer {
+    display: flex;
     flex: 0 0 auto;
-    margin-top: 12px;
-    align-items: flex-end;
-    gap: 12px;
-    padding: 14px;
+    align-items: stretch;
+    margin-top: 8px;
+    padding: 7px;
     border: 1px solid var(--border);
-    border-radius: 20px;
+    border-radius: 23px;
     background: var(--card-bg);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 5px 18px rgba(15, 23, 42, 0.07);
 }
 
 .modern-notif-composer-field {
     flex: 1;
     min-width: 0;
-}
-
-.modern-notif-composer-context {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 7px;
-    margin: 0 0 8px 2px;
-    color: var(--primary);
-    font-size: 0.78rem;
-    font-weight: 700;
 }
 
 .modern-notif-composer textarea {
     display: block;
     width: 100%;
-    min-height: 56px;
+    min-height: 38px;
     max-height: 160px;
-    padding: 11px 13px;
-    border: 1px solid var(--border);
-    border-radius: 13px;
+    padding: 8px 0;
+    border: 0;
     outline: none;
-    background: var(--bg);
+    background: transparent;
     color: var(--text);
     font-family: 'Kantumruy Pro', sans-serif;
     font-size: 16px !important;
     line-height: 1.5;
     resize: none;
+    overflow-y: hidden;
+}
+
+.modern-notif-chat-input {
+    display: flex;
+    align-items: flex-end;
+    gap: 9px;
+    min-height: 52px;
+    padding: 4px 5px 4px 13px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--bg);
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.modern-notif-composer textarea:focus {
+.modern-notif-chat-input:focus-within {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
-.modern-notif-composer-hint {
+.modern-notif-composer-footer {
     display: flex;
-    justify-content: space-between;
+    align-items: center;
+    justify-content: flex-end;
     gap: 8px;
-    margin: 7px 2px 0;
+    min-height: 20px;
+    padding: 0 4px;
     color: var(--text-muted);
     font-size: 0.68rem;
 }
 
-.modern-notif-composer-actions {
-    display: flex;
-    flex: 0 0 auto;
-    flex-direction: column;
-    gap: 7px;
+.modern-notif-composer-footer > span:first-child {
+    margin-right: auto;
 }
 
 .modern-notif-submit,
 .modern-notif-cancel-edit {
     display: inline-flex;
-    min-height: 42px;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    padding: 0 14px;
     border: 0;
-    border-radius: 13px;
     font-family: 'Kantumruy Pro', sans-serif;
-    font-size: 0.82rem;
     font-weight: 700;
     cursor: pointer;
-    transition: transform 0.15s, opacity 0.15s, background-color 0.15s;
+    transition: transform 0.15s, opacity 0.15s;
 }
 
 .modern-notif-submit {
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
     background: var(--primary);
     color: #fff;
-    box-shadow: 0 5px 12px rgba(37, 99, 235, 0.2);
+    border-radius: 50%;
+    font-size: 0.95rem;
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.22);
 }
 
 .modern-notif-cancel-edit {
-    background: var(--bg);
-    color: var(--text-muted);
-    border: 1px solid var(--border);
+    padding: 2px 6px;
+    background: transparent;
+    color: var(--primary);
+    font-size: 0.68rem;
 }
 
 .modern-notif-cancel-edit[hidden] {
@@ -4932,18 +4938,7 @@ body.no-scroll.modern-notif-open {
     }
 
     .modern-notif-composer {
-        gap: 8px;
-        padding: 10px;
-    }
-
-    .modern-notif-composer-actions {
-        gap: 6px;
-    }
-
-    .modern-notif-submit,
-    .modern-notif-cancel-edit {
-        min-height: 38px;
-        padding: 0 10px;
+        padding: 6px;
     }
 }
 

@@ -40,6 +40,42 @@ test('notification messages expose edit and delete controls to admins only', () 
     assert.doesNotMatch(publicCard, /data-message-action=/);
 });
 
+test('notification background scroll is locked and restored after closing', () => {
+    const scrollCalls = [];
+    const body = {
+        style: {
+            position: 'relative',
+            top: '8px',
+            left: '',
+            right: '',
+            width: '95%',
+            overflow: 'auto'
+        }
+    };
+    const actionContext = vm.createContext({
+        document: { body, addEventListener() {} },
+        window: {
+            scrollY: 240,
+            scrollTo(x, y) {
+                scrollCalls.push([x, y]);
+            }
+        },
+        console
+    });
+    vm.runInContext(source, actionContext);
+
+    vm.runInContext('lockModernNotifBackgroundScroll()', actionContext);
+    assert.equal(body.style.position, 'fixed');
+    assert.equal(body.style.top, '-240px');
+    assert.equal(body.style.overflow, 'hidden');
+
+    vm.runInContext('unlockModernNotifBackgroundScroll()', actionContext);
+    assert.equal(body.style.position, 'relative');
+    assert.equal(body.style.top, '8px');
+    assert.equal(body.style.width, '95%');
+    assert.deepEqual(scrollCalls, [[0, 240]]);
+});
+
 test('notification message content is escaped before rendering', () => {
     const card = vm.runInContext(
         'renderModernNotificationMessage({ id: "notice-2", data: () => ({ text: "<script>alert(1)</script>" }) }, "ថ្ងៃនេះ")',
@@ -69,7 +105,7 @@ test('editing a notification updates its existing Firestore document', async () 
     const elements = {
         modAdminMsgInput: { value: 'Updated notice', scrollHeight: 56, style: {}, focus() {} },
         modAdminMsgCount: { textContent: '' },
-        modAdminMsgSubmit: { disabled: false },
+        modAdminMsgSubmit: { disabled: false, setAttribute() {}, title: '' },
         modAdminMsgComposer: { classList: { remove() {} } },
         modAdminMsgComposerLabel: { textContent: '' },
         modAdminMsgSubmitLabel: { textContent: '' },
@@ -128,7 +164,7 @@ test('new notification saves the selected song and its update status', async () 
     const elements = {
         modAdminMsgInput: { value: 'Song fixed', scrollHeight: 56, style: {} },
         modAdminMsgCount: { textContent: '' },
-        modAdminMsgSubmit: { disabled: false },
+        modAdminMsgSubmit: { disabled: false, setAttribute() {}, title: '' },
         modAdminMsgComposer: { classList: { remove() {} } },
         modAdminMsgComposerLabel: { textContent: '' },
         modAdminMsgSubmitLabel: { textContent: '' },

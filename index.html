@@ -27,7 +27,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=20261221b">
+    <link rel="stylesheet" href="style.css?v=20261221c">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
@@ -880,10 +880,6 @@
             <!-- ប្រអប់សរសេរសារ (Admin Only) -->
             <div id="modAdminMsgComposer" class="admin-only modern-notif-composer">
                 <div class="modern-notif-composer-field">
-                    <div class="modern-notif-composer-context">
-                        <i class="fa-solid fa-bullhorn"></i>
-                        <span id="modAdminMsgComposerLabel">សរសេរព័ត៌មានជូនអ្នកប្រើ</span>
-                    </div>
                     <div class="modern-notif-mention-tools">
                         <button id="modSongMentionToggle" type="button" class="modern-notif-mention-toggle" aria-expanded="false">
                             <i class="fa-solid fa-at"></i><span>ភ្ជាប់បទចម្រៀង</span>
@@ -903,18 +899,17 @@
                             <option value="pending">⏳ មិនទាន់កែ</option>
                         </select>
                     </div>
-                    <textarea id="modAdminMsgInput" maxlength="1000" placeholder="សរសេរព័ត៌មានថ្មីៗនៅទីនេះ..." rows="2" aria-label="សរសេរព័ត៌មានថ្មីៗ"></textarea>
-                    <div class="modern-notif-composer-hint">
-                        <span>អ្នកប្រើទាំងអស់អាចមើលឃើញសារនេះ</span>
-                        <span id="modAdminMsgCount">0/1000</span>
+                    <div class="modern-notif-chat-input">
+                        <textarea id="modAdminMsgInput" maxlength="1000" placeholder="សរសេរព័ត៌មាន..." rows="1" aria-label="សរសេរព័ត៌មានថ្មីៗ"></textarea>
+                        <button id="modAdminMsgSubmit" class="modern-notif-submit" type="button" onclick="sendModernAdminMessage()" aria-label="បង្ហោះព័ត៌មាន" title="បង្ហោះព័ត៌មាន">
+                            <i id="modAdminMsgSubmitIcon" class="fa-solid fa-paper-plane"></i>
+                        </button>
                     </div>
-                </div>
-                <div class="modern-notif-composer-actions">
-                    <button id="modCancelMessageEdit" class="modern-notif-cancel-edit" type="button" onclick="cancelModernMessageEdit()" hidden>បោះបង់</button>
-                    <button id="modAdminMsgSubmit" class="modern-notif-submit" type="button" onclick="sendModernAdminMessage()">
-                        <i id="modAdminMsgSubmitIcon" class="fa-solid fa-paper-plane"></i>
-                        <span id="modAdminMsgSubmitLabel">បង្ហោះ</span>
-                    </button>
+                    <div class="modern-notif-composer-footer">
+                        <span id="modAdminMsgComposerLabel">ផ្ញើព័ត៌មានទៅអ្នកប្រើទាំងអស់</span>
+                        <span id="modAdminMsgCount">0/1000</span>
+                        <button id="modCancelMessageEdit" class="modern-notif-cancel-edit" type="button" onclick="cancelModernMessageEdit()" hidden>បោះបង់ការកែ</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -927,7 +922,7 @@
     </div>
 </div>
 <script src="language.js"></script>
-<script src="ui-features.js?v=20261221b"></script>
+<script src="ui-features.js?v=20261221c"></script>
 <script src="player.js?v=20261215b"></script>
 <script src="tuner.js"></script>
 <script src="admin.js"></script>

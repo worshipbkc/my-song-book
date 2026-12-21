@@ -7,6 +7,45 @@ let modernNotifMessageSending = false;
 let editingModernMessageId = null;
 let pendingModernSongMention = null;
 let modernNotifComposerListenersAttached = false;
+let modernNotifScrollLock = null;
+
+function lockModernNotifBackgroundScroll() {
+    if (modernNotifScrollLock) return;
+
+    const body = document.body;
+    const scrollY = window.scrollY || window.pageYOffset || 0;
+    modernNotifScrollLock = {
+        scrollY,
+        position: body.style.position,
+        top: body.style.top,
+        left: body.style.left,
+        right: body.style.right,
+        width: body.style.width,
+        overflow: body.style.overflow
+    };
+
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    body.style.width = '100%';
+    body.style.overflow = 'hidden';
+}
+
+function unlockModernNotifBackgroundScroll() {
+    if (!modernNotifScrollLock) return;
+
+    const body = document.body;
+    const lockedScroll = modernNotifScrollLock;
+    body.style.position = lockedScroll.position;
+    body.style.top = lockedScroll.top;
+    body.style.left = lockedScroll.left;
+    body.style.right = lockedScroll.right;
+    body.style.width = lockedScroll.width;
+    body.style.overflow = lockedScroll.overflow;
+    modernNotifScrollLock = null;
+    window.scrollTo(0, lockedScroll.scrollY);
+}
 
 function syncModernNotifViewport() {
     const screen = document.getElementById('modernNotifScreen');
@@ -1152,6 +1191,7 @@ function sendAdminMessage() {
 
 function openModernNotifScreen() {
     const screen = document.getElementById('modernNotifScreen');
+    lockModernNotifBackgroundScroll();
     screen.style.display = 'flex';
     document.body.classList.add('no-scroll');
     document.body.classList.add('modern-notif-open');
@@ -1179,6 +1219,7 @@ function closeModernNotifScreen() {
     screen.style.removeProperty('--modern-notif-viewport-top');
     document.body.classList.remove('no-scroll');
     document.body.classList.remove('modern-notif-open');
+    unlockModernNotifBackgroundScroll();
 }
 
 function setupModernNotifComposer() {
@@ -1419,7 +1460,9 @@ function editModernAdminMessage(button) {
     messageInput.value = messageText.textContent;
     document.getElementById('modAdminMsgComposer').classList.add('is-editing');
     document.getElementById('modAdminMsgComposerLabel').textContent = 'កំពុងកែសារជូនដំណឹង';
-    document.getElementById('modAdminMsgSubmitLabel').textContent = 'រក្សាទុក';
+    const submitButton = document.getElementById('modAdminMsgSubmit');
+    submitButton.setAttribute('aria-label', 'រក្សាទុកការកែ');
+    submitButton.title = 'រក្សាទុកការកែ';
     document.getElementById('modAdminMsgSubmitIcon').className = 'fa-solid fa-floppy-disk';
     document.getElementById('modCancelMessageEdit').hidden = false;
     updateModernNotifCharacterCount();
@@ -1431,13 +1474,16 @@ function cancelModernMessageEdit() {
     editingModernMessageId = null;
     const messageInput = document.getElementById('modAdminMsgInput');
     const composer = document.getElementById('modAdminMsgComposer');
-    const submitLabel = document.getElementById('modAdminMsgSubmitLabel');
+    const submitButton = document.getElementById('modAdminMsgSubmit');
     const cancelButton = document.getElementById('modCancelMessageEdit');
     if (messageInput) messageInput.value = '';
     if (composer) composer.classList.remove('is-editing');
     const composerLabel = document.getElementById('modAdminMsgComposerLabel');
     if (composerLabel) composerLabel.textContent = 'សរសេរព័ត៌មានជូនអ្នកប្រើ';
-    if (submitLabel) submitLabel.textContent = 'បង្ហោះ';
+    if (submitButton) {
+        submitButton.setAttribute('aria-label', 'បង្ហោះព័ត៌មាន');
+        submitButton.title = 'បង្ហោះព័ត៌មាន';
+    }
     const submitIcon = document.getElementById('modAdminMsgSubmitIcon');
     if (submitIcon) submitIcon.className = 'fa-solid fa-paper-plane';
     if (cancelButton) cancelButton.hidden = true;
