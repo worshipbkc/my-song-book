@@ -5,6 +5,8 @@ let modernNotifViewportListenersAttached = false;
 let modernNotifMessagesUnsubscribe = null;
 let modernNotifMessageSending = false;
 let editingModernMessageId = null;
+let pendingModernSongMention = null;
+let modernNotifComposerListenersAttached = false;
 
 function syncModernNotifViewport() {
     const screen = document.getElementById('modernNotifScreen');
@@ -46,6 +48,7 @@ function setupModernNotifViewport() {
         modernNotifViewportListenersAttached = true;
     }
 
+    setupModernNotifComposer();
     syncModernNotifViewport();
 }
 
@@ -1178,6 +1181,119 @@ function closeModernNotifScreen() {
     document.body.classList.remove('modern-notif-open');
 }
 
+function setupModernNotifComposer() {
+    if (modernNotifComposerListenersAttached) return;
+
+    const composer = document.getElementById('modAdminMsgComposer');
+    const mentionResults = document.getElementById('modSongMentionResults');
+    if (!composer || !mentionResults) return;
+
+    composer.addEventListener('click', event => {
+        const toggle = event.target.closest('#modSongMentionToggle');
+        if (toggle) {
+            const panel = document.getElementById('modSongMentionPanel');
+            const isOpening = panel.hidden;
+            panel.hidden = !isOpening;
+            toggle.setAttribute('aria-expanded', String(isOpening));
+            if (isOpening) document.getElementById('modSongMentionSearch').focus();
+            return;
+        }
+
+        const removeMention = event.target.closest('#modSongMentionRemove');
+        if (removeMention) {
+            setModernSongMention(null);
+            return;
+        }
+
+        const result = event.target.closest('[data-song-mention-id]');
+        if (result && mentionResults.contains(result)) {
+            const song = (Array.isArray(songsList) ? songsList : [])
+                .find(item => item.id === result.dataset.songMentionId);
+            if (song) setModernSongMention(song);
+        }
+    });
+
+    document.addEventListener('click', event => {
+        if (event.target.closest('.modern-notif-card-menu')) return;
+        document.querySelectorAll('.modern-notif-card-menu.is-open').forEach(menu => {
+            menu.classList.remove('is-open');
+            const button = menu.querySelector('[data-message-action="menu"]');
+            if (button) button.setAttribute('aria-expanded', 'false');
+        });
+    });
+
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        document.querySelectorAll('.modern-notif-card-menu.is-open').forEach(menu => {
+            menu.classList.remove('is-open');
+            const button = menu.querySelector('[data-message-action="menu"]');
+            if (button) button.setAttribute('aria-expanded', 'false');
+        });
+    });
+
+    modernNotifComposerListenersAttached = true;
+}
+
+function searchModernSongMentions(query) {
+    const results = document.getElementById('modSongMentionResults');
+    if (!results) return;
+    const normalizedQuery = String(query || '').trim().toLocaleLowerCase();
+    if (!normalizedQuery) {
+        results.hidden = true;
+        results.innerHTML = '';
+        return;
+    }
+
+    const matchingSongs = (Array.isArray(songsList) ? songsList : [])
+        .filter(song => String(song.title || '').toLocaleLowerCase().includes(normalizedQuery))
+        .slice(0, 8);
+
+    if (!matchingSongs.length) {
+        results.innerHTML = '<div class="modern-notif-mention-empty">រកមិនឃើញបទចម្រៀងទេ</div>';
+        results.hidden = false;
+        return;
+    }
+
+    results.innerHTML = matchingSongs.map(song => `
+        <button type="button" class="modern-notif-mention-result" data-song-mention-id="${escapeHtml(song.id)}">
+            <i class="fa-solid fa-music"></i>
+            <span>${escapeHtml(song.title || 'គ្មានចំណងជើង')}</span>
+        </button>`).join('');
+    results.hidden = false;
+}
+
+function setModernSongMention(song) {
+    pendingModernSongMention = song
+        ? { id: String(song.id), title: String(song.title || '') }
+        : null;
+
+    const panel = document.getElementById('modSongMentionPanel');
+    const toggle = document.getElementById('modSongMentionToggle');
+    const search = document.getElementById('modSongMentionSearch');
+    const results = document.getElementById('modSongMentionResults');
+    const selection = document.getElementById('modSongMentionSelection');
+    const title = document.getElementById('modSongMentionTitle');
+
+    if (results) {
+        results.hidden = true;
+        results.innerHTML = '';
+    }
+    if (search) search.value = '';
+    if (selection) selection.hidden = !pendingModernSongMention;
+    if (title && pendingModernSongMention) title.textContent = pendingModernSongMention.title;
+    if (panel && pendingModernSongMention) panel.hidden = true;
+    if (toggle) toggle.setAttribute('aria-expanded', 'false');
+    if (!pendingModernSongMention) {
+        const status = document.getElementById('modSongStatusSelect');
+        if (status) status.value = 'updated';
+    }
+}
+
+function getModernSongMentionStatus() {
+    const status = document.getElementById('modSongStatusSelect');
+    return status && status.value === 'pending' ? 'pending' : 'updated';
+}
+
 function switchModernTab(tabName) {
     const btnNews = document.getElementById('modTabNews');
     const btnSongs = document.getElementById('modTabSongs');
@@ -1241,16 +1357,25 @@ function sendModernAdminMessage() {
     const wasEditing = Boolean(editingModernMessageId);
     modernNotifMessageSending = true;
     submitButton.disabled = true;
+    const mentionData = pendingModernSongMention ? {
+        songId: pendingModernSongMention.id,
+        songTitle: pendingModernSongMention.title,
+        songStatus: getModernSongMentionStatus()
+    } : {};
 
     const saveRequest = editingModernMessageId
         ? db.collection('messages').doc(editingModernMessageId).update({
             text: msg,
-            editedAt: firebase.firestore.FieldValue.serverTimestamp()
+            editedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            songId: pendingModernSongMention ? mentionData.songId : firebase.firestore.FieldValue.delete(),
+            songTitle: pendingModernSongMention ? mentionData.songTitle : firebase.firestore.FieldValue.delete(),
+            songStatus: pendingModernSongMention ? mentionData.songStatus : firebase.firestore.FieldValue.delete()
         })
         : db.collection('messages').add({
             text: msg,
             createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-            sender: currentUser ? currentUser.displayName : 'Admin'
+            sender: currentUser ? currentUser.displayName : 'Admin',
+            ...mentionData
         });
 
     saveRequest.then(() => {
@@ -1270,6 +1395,10 @@ function updateModernNotifCharacterCount() {
     const counter = document.getElementById('modAdminMsgCount');
     if (!messageInput || !counter) return;
     counter.textContent = `${messageInput.value.length}/1000`;
+    messageInput.style.height = 'auto';
+    const maxHeight = 160;
+    messageInput.style.height = `${Math.min(messageInput.scrollHeight, maxHeight)}px`;
+    messageInput.style.overflowY = messageInput.scrollHeight > maxHeight ? 'auto' : 'hidden';
 }
 
 function editModernAdminMessage(button) {
@@ -1280,6 +1409,13 @@ function editModernAdminMessage(button) {
     if (!messageText || !messageInput) return;
 
     editingModernMessageId = card.dataset.messageId;
+    if (card.dataset.songId) {
+        setModernSongMention({ id: card.dataset.songId, title: card.dataset.songTitle || '' });
+        const status = document.getElementById('modSongStatusSelect');
+        if (status) status.value = card.dataset.songStatus === 'pending' ? 'pending' : 'updated';
+    } else {
+        setModernSongMention(null);
+    }
     messageInput.value = messageText.textContent;
     document.getElementById('modAdminMsgComposer').classList.add('is-editing');
     document.getElementById('modAdminMsgComposerLabel').textContent = 'កំពុងកែសារជូនដំណឹង';
@@ -1305,6 +1441,15 @@ function cancelModernMessageEdit() {
     const submitIcon = document.getElementById('modAdminMsgSubmitIcon');
     if (submitIcon) submitIcon.className = 'fa-solid fa-paper-plane';
     if (cancelButton) cancelButton.hidden = true;
+    pendingModernSongMention = null;
+    const mentionPanel = document.getElementById('modSongMentionPanel');
+    const mentionSelection = document.getElementById('modSongMentionSelection');
+    const mentionToggle = document.getElementById('modSongMentionToggle');
+    const songStatus = document.getElementById('modSongStatusSelect');
+    if (mentionPanel) mentionPanel.hidden = true;
+    if (mentionSelection) mentionSelection.hidden = true;
+    if (mentionToggle) mentionToggle.setAttribute('aria-expanded', 'false');
+    if (songStatus) songStatus.value = 'updated';
     updateModernNotifCharacterCount();
 }
 
@@ -1315,7 +1460,10 @@ function deleteModernAdminMessage(messageId) {
         'ព័ត៌មាននេះនឹងត្រូវលុបចេញពីការជូនដំណឹងសម្រាប់អ្នកប្រើទាំងអស់។',
         () => {
             db.collection('messages').doc(messageId).delete()
-                .then(() => showToast('បានលុបព័ត៌មានរួចរាល់', 'success'))
+                .then(() => {
+                    if (editingModernMessageId === messageId) cancelModernMessageEdit();
+                    showToast('បានលុបព័ត៌មានរួចរាល់', 'success');
+                })
                 .catch((err) => {
                     console.error('Unable to delete notification message:', err);
                     showToast('មិនអាចលុបព័ត៌មានបានទេ៖ ' + err.message, 'error');
@@ -1327,26 +1475,38 @@ function deleteModernAdminMessage(messageId) {
 function renderModernNotificationMessage(doc, dateStr) {
     const data = doc.data();
     const editedLabel = data.editedAt ? '<span class="modern-notif-edited-label">បានកែ</span>' : '';
+    const songStatus = data.songStatus === 'pending' ? 'pending' : 'updated';
+    const songMention = data.songId && data.songTitle ? `
+        <div class="modern-notif-song-mention">
+            <i class="fa-solid fa-music"></i>
+            <span class="modern-notif-song-title">${escapeHtml(data.songTitle)}</span>
+            <span class="modern-notif-song-status ${songStatus}">${songStatus === 'pending' ? 'មិនទាន់កែ' : 'បានកែ'}</span>
+        </div>` : '';
     const adminActions = isAdmin ? `
-        <div class="modern-notif-card-actions">
-            <button type="button" class="modern-notif-action" data-message-action="edit" aria-label="កែសារ" title="កែសារ">
-                <i class="fa-solid fa-pen"></i><span>កែ</span>
+        <div class="modern-notif-card-menu">
+            <button type="button" class="modern-notif-menu-trigger" data-message-action="menu" aria-label="ជម្រើសសារ" aria-expanded="false" title="ជម្រើសសារ">
+                <i class="fa-solid fa-ellipsis"></i>
             </button>
-            <button type="button" class="modern-notif-action is-danger" data-message-action="delete" aria-label="លុបសារ" title="លុបសារ">
-                <i class="fa-solid fa-trash"></i><span>លុប</span>
-            </button>
+            <div class="modern-notif-menu-items">
+                <button type="button" data-message-action="edit"><i class="fa-solid fa-pen"></i> កែសារ</button>
+                <button type="button" class="is-danger" data-message-action="delete"><i class="fa-solid fa-trash"></i> លុបសារ</button>
+            </div>
         </div>` : '';
 
     return `
-        <article class="modern-notif-card" data-message-id="${escapeHtml(doc.id)}">
+        <article class="modern-notif-card" data-message-id="${escapeHtml(doc.id)}"
+            data-song-id="${escapeHtml(data.songId || '')}"
+            data-song-title="${escapeHtml(data.songTitle || '')}"
+            data-song-status="${songStatus}">
             <div class="modern-notif-card-icon"><i class="fa-solid fa-bullhorn"></i></div>
             <div class="modern-notif-card-main">
                 <div class="modern-notif-card-top">
                     <span class="modern-notif-card-label">ព័ត៌មានថ្មីៗ</span>
                     <span class="modern-notif-card-time">${dateStr}${editedLabel}</span>
+                    ${adminActions}
                 </div>
                 <div class="modern-notif-message-text">${escapeHtml(data.text || '')}</div>
-                ${adminActions}
+                ${songMention}
             </div>
         </article>`;
 }
@@ -1360,6 +1520,24 @@ function loadModernAdminMessages() {
         container.addEventListener('click', event => {
             const button = event.target.closest('[data-message-action]');
             if (!button || !container.contains(button)) return;
+            if (button.dataset.messageAction === 'menu') {
+                const menu = button.closest('.modern-notif-card-menu');
+                const willOpen = !menu.classList.contains('is-open');
+                container.querySelectorAll('.modern-notif-card-menu.is-open').forEach(openMenu => {
+                    openMenu.classList.remove('is-open');
+                    const trigger = openMenu.querySelector('[data-message-action="menu"]');
+                    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+                });
+                menu.classList.toggle('is-open', willOpen);
+                button.setAttribute('aria-expanded', String(willOpen));
+                return;
+            }
+            const menu = button.closest('.modern-notif-card-menu');
+            if (menu) {
+                menu.classList.remove('is-open');
+                const trigger = menu.querySelector('[data-message-action="menu"]');
+                if (trigger) trigger.setAttribute('aria-expanded', 'false');
+            }
             if (button.dataset.messageAction === 'edit') editModernAdminMessage(button);
             if (button.dataset.messageAction === 'delete') {
                 const card = button.closest('[data-message-id]');

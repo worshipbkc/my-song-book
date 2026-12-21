@@ -54,3 +54,12 @@ test('long playlist titles without spaces wrap within the available width', () =
     assert.deepEqual(Array.from(lines), ['LongP', 'layli', 'stTit', 'le']);
     assert.ok(lines.every(line => Array.from(line).length <= 5));
 });
+
+test('Khmer title text is placed before English and numeric text', () => {
+    const parts = vm.runInContext(
+        'splitPlaylistTitleByScript("ចម្រៀងសរសើរChristmas 20/12/2026")',
+        context
+    );
+
+    assert.deepEqual(Array.from(parts), ['ចម្រៀងសរសើរ', 'Christmas 20/12/2026']);
+});

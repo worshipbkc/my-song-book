@@ -1,0 +1,248 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'ui-features.js'), 'utf8');
+const context = vm.createContext({
+    document: { addEventListener() {} },
+    window: {},
+    console,
+    escapeHtml(value) {
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    },
+    isAdmin: false
+});
+vm.runInContext(source, context);
+
+test('notification messages expose edit and delete controls to admins only', () => {
+    const message = {
+        id: 'notice-1',
+        data: () => ({ text: 'Update notice', editedAt: true })
+    };
+
+    context.message = message;
+    context.isAdmin = true;
+    const adminCard = vm.runInContext('renderModernNotificationMessage(message, "ថ្ងៃនេះ")', context);
+
+    assert.match(adminCard, /data-message-action="edit"/);
+    assert.match(adminCard, /data-message-action="delete"/);
+    assert.match(adminCard, /បានកែ/);
+
+    context.isAdmin = false;
+    const publicCard = vm.runInContext('renderModernNotificationMessage(message, "ថ្ងៃនេះ")', context);
+    assert.doesNotMatch(publicCard, /data-message-action=/);
+});
+
+test('notification message content is escaped before rendering', () => {
+    const card = vm.runInContext(
+        'renderModernNotificationMessage({ id: "notice-2", data: () => ({ text: "<script>alert(1)</script>" }) }, "ថ្ងៃនេះ")',
+        context
+    );
+
+    assert.match(card, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+    assert.doesNotMatch(card, /<script>/);
+});
+
+test('notification cards show the linked song status and one overflow menu', () => {
+    context.isAdmin = true;
+    const card = vm.runInContext(
+        'renderModernNotificationMessage({ id: "notice-4", data: () => ({ text: "Song update", songId: "song-1", songTitle: "បទថ្មី", songStatus: "pending" }) }, "ថ្ងៃនេះ")',
+        context
+    );
+
+    assert.match(card, /បទថ្មី/);
+    assert.match(card, /មិនទាន់កែ/);
+    assert.match(card, /data-message-action="menu"/);
+    assert.match(card, /data-message-action="edit"/);
+    assert.match(card, /data-message-action="delete"/);
+});
+
+test('editing a notification updates its existing Firestore document', async () => {
+    const calls = [];
+    const elements = {
+        modAdminMsgInput: { value: 'Updated notice', scrollHeight: 56, style: {}, focus() {} },
+        modAdminMsgCount: { textContent: '' },
+        modAdminMsgSubmit: { disabled: false },
+        modAdminMsgComposer: { classList: { remove() {} } },
+        modAdminMsgComposerLabel: { textContent: '' },
+        modAdminMsgSubmitLabel: { textContent: '' },
+        modAdminMsgSubmitIcon: { className: '' },
+        modCancelMessageEdit: { hidden: false }
+    };
+    const actionContext = vm.createContext({
+        document: {
+            addEventListener() {},
+            getElementById(id) {
+                return elements[id] || null;
+            }
+        },
+        window: {},
+        console,
+        isAdmin: true,
+        currentUser: { displayName: 'Admin' },
+        firebase: { firestore: { FieldValue: {
+            serverTimestamp: () => 'server-time',
+            delete: () => 'delete-field'
+        } } },
+        db: {
+            collection(name) {
+                return {
+                    doc(id) {
+                        return {
+                            update(data) {
+                                calls.push({ name, id, data });
+                                return Promise.resolve();
+                            }
+                        };
+                    }
+                };
+            }
+        },
+        showToast(message) {
+            calls.push({ toast: message });
+        }
+    });
+    vm.runInContext(source, actionContext);
+    vm.runInContext('editingModernMessageId = "notice-1"; sendModernAdminMessage();', actionContext);
+
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.equal(calls[0].name, 'messages');
+    assert.equal(calls[0].id, 'notice-1');
+    assert.equal(calls[0].data.text, 'Updated notice');
+    assert.equal(calls[0].data.editedAt, 'server-time');
+    assert.equal(calls[1].toast, 'បានកែសារជូនដំណឹងរួចរាល់');
+    assert.equal(elements.modAdminMsgInput.value, '');
+    assert.equal(elements.modAdminMsgSubmit.disabled, false);
+});
+
+test('new notification saves the selected song and its update status', async () => {
+    const calls = [];
+    const elements = {
+        modAdminMsgInput: { value: 'Song fixed', scrollHeight: 56, style: {} },
+        modAdminMsgCount: { textContent: '' },
+        modAdminMsgSubmit: { disabled: false },
+        modAdminMsgComposer: { classList: { remove() {} } },
+        modAdminMsgComposerLabel: { textContent: '' },
+        modAdminMsgSubmitLabel: { textContent: '' },
+        modAdminMsgSubmitIcon: { className: '' },
+        modCancelMessageEdit: { hidden: true },
+        modSongStatusSelect: { value: 'pending' }
+    };
+    const actionContext = vm.createContext({
+        document: {
+            addEventListener() {},
+            getElementById(id) {
+                return elements[id] || null;
+            }
+        },
+        window: {},
+        console,
+        isAdmin: true,
+        currentUser: { displayName: 'Admin' },
+        firebase: { firestore: { FieldValue: { serverTimestamp: () => 'server-time' } } },
+        db: {
+            collection(name) {
+                return {
+                    add(data) {
+                        calls.push({ name, data });
+                        return Promise.resolve();
+                    }
+                };
+            }
+        },
+        showToast(message) {
+            calls.push({ toast: message });
+        }
+    });
+    vm.runInContext(source, actionContext);
+    vm.runInContext(
+        'pendingModernSongMention = { id: "song-7", title: "បទចម្រៀងថ្មី" }; sendModernAdminMessage();',
+        actionContext
+    );
+
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.equal(calls[0].name, 'messages');
+    assert.equal(calls[0].data.text, 'Song fixed');
+    assert.equal(calls[0].data.songId, 'song-7');
+    assert.equal(calls[0].data.songTitle, 'បទចម្រៀងថ្មី');
+    assert.equal(calls[0].data.songStatus, 'pending');
+});
+
+test('notification composer grows to its limit as text is entered', () => {
+    const messageInput = {
+        value: 'A long notification',
+        scrollHeight: 220,
+        style: {}
+    };
+    const counter = { textContent: '' };
+    const actionContext = vm.createContext({
+        document: {
+            addEventListener() {},
+            getElementById(id) {
+                return id === 'modAdminMsgInput' ? messageInput : counter;
+            }
+        },
+        window: {},
+        console
+    });
+    vm.runInContext(source, actionContext);
+
+    vm.runInContext('updateModernNotifCharacterCount()', actionContext);
+
+    assert.equal(messageInput.style.height, '160px');
+    assert.equal(messageInput.style.overflowY, 'auto');
+    assert.equal(counter.textContent, '19/1000');
+});
+
+test('deleting a notification requires confirmation before removing it', async () => {
+    const calls = [];
+    let confirmAction;
+    const actionContext = vm.createContext({
+        document: { addEventListener() {} },
+        window: {},
+        console,
+        isAdmin: true,
+        db: {
+            collection(name) {
+                return {
+                    doc(id) {
+                        return {
+                            delete() {
+                                calls.push({ name, id });
+                                return Promise.resolve();
+                            }
+                        };
+                    }
+                };
+            }
+        },
+        showCustomConfirm(title, message, callback) {
+            calls.push({ title, message });
+            confirmAction = callback;
+        },
+        showToast(message) {
+            calls.push({ toast: message });
+        }
+    });
+    vm.runInContext(source, actionContext);
+
+    vm.runInContext('deleteModernAdminMessage("notice-3")', actionContext);
+    assert.equal(calls.length, 1);
+    assert.equal(typeof confirmAction, 'function');
+
+    confirmAction();
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.equal(calls[1].name, 'messages');
+    assert.equal(calls[1].id, 'notice-3');
+    assert.equal(calls[2].toast, 'បានលុបព័ត៌មានរួចរាល់');
+});
