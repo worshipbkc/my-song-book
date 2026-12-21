@@ -47,6 +47,12 @@ function unlockModernNotifBackgroundScroll() {
     window.scrollTo(0, lockedScroll.scrollY);
 }
 
+function portalModernNotifScreen(screen) {
+    if (screen.parentElement !== document.body) {
+        document.body.appendChild(screen);
+    }
+}
+
 function syncModernNotifViewport() {
     const screen = document.getElementById('modernNotifScreen');
     if (!screen || screen.style.display === 'none') return;
@@ -1192,6 +1198,7 @@ function sendAdminMessage() {
 function openModernNotifScreen() {
     const screen = document.getElementById('modernNotifScreen');
     lockModernNotifBackgroundScroll();
+    portalModernNotifScreen(screen);
     screen.style.display = 'flex';
     document.body.classList.add('no-scroll');
     document.body.classList.add('modern-notif-open');

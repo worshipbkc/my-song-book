@@ -76,6 +76,27 @@ test('notification background scroll is locked and restored after closing', () =
     assert.deepEqual(scrollCalls, [[0, 240]]);
 });
 
+test('notification screen is moved out of transformed app views before opening', () => {
+    const appView = { name: 'app-view' };
+    const body = {
+        appendChild(screen) {
+            screen.parentElement = body;
+        }
+    };
+    const screen = { parentElement: appView };
+    const actionContext = vm.createContext({
+        document: { body, addEventListener() {} },
+        window: {},
+        console
+    });
+    vm.runInContext(source, actionContext);
+
+    actionContext.screen = screen;
+    vm.runInContext('portalModernNotifScreen(screen)', actionContext);
+
+    assert.equal(screen.parentElement, body);
+});
+
 test('notification message content is escaped before rendering', () => {
     const card = vm.runInContext(
         'renderModernNotificationMessage({ id: "notice-2", data: () => ({ text: "<script>alert(1)</script>" }) }, "ថ្ងៃនេះ")',
