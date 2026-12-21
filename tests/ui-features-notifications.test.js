@@ -5,6 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'ui-features.js'), 'utf8');
+const appSource = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+const indexSource = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const context = vm.createContext({
     document: { addEventListener() {} },
     window: {},
@@ -20,6 +22,38 @@ const context = vm.createContext({
     isAdmin: false
 });
 vm.runInContext(source, context);
+
+test('bell notification screen contains announcements without a songs tab', () => {
+    assert.match(indexSource, /id="modNewsList"/);
+    assert.doesNotMatch(indexSource, /modTabSongs|modContentSongs|modSongsList/);
+    assert.doesNotMatch(source, /renderModernNewSongs\(\);/);
+    assert.doesNotMatch(appSource, /renderModernNewSongs/);
+});
+
+test('new-song updates do not activate the bell notification dot', () => {
+    const notificationFunction = appSource.match(
+        /function checkNewSongsNotification\(\) \{[\s\S]*?\n\}/
+    );
+    assert.ok(notificationFunction);
+
+    const dot = { style: { display: 'none' } };
+    const badge = { innerText: '', style: { display: 'none' } };
+    const notificationContext = vm.createContext({
+        songsList: [{ createdAt: { seconds: 200 } }],
+        localStorage: { getItem: () => '100' },
+        document: {
+            getElementById(id) {
+                return id === 'navNotifDot' ? dot : id === 'settingsNotifBadge' ? badge : null;
+            }
+        }
+    });
+    vm.runInContext(notificationFunction[0], notificationContext);
+    vm.runInContext('checkNewSongsNotification()', notificationContext);
+
+    assert.equal(dot.style.display, 'none');
+    assert.equal(badge.innerText, '1 ថ្មី');
+    assert.equal(badge.style.display, 'inline-block');
+});
 
 test('notification messages expose edit and delete controls to admins only', () => {
     const message = {

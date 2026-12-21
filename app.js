@@ -537,12 +537,6 @@ function listenToSongsChanges() {
             updateTotalSongCount();
             saveSongsToIndexedDB(songsList);
             checkNewSongsNotification();
-            const modernNotifScreen = document.getElementById('modernNotifScreen');
-            const modernSongsTab = document.getElementById('modContentSongs');
-            if (modernNotifScreen && modernNotifScreen.style.display === 'flex' &&
-                modernSongsTab && modernSongsTab.style.display === 'flex') {
-                renderModernNewSongs();
-            }
         }
         const homeView = document.getElementById('viewHome');
         if (homeView && homeView.classList.contains('active')) renderHomeView();
@@ -650,16 +644,13 @@ function checkNewSongsNotification() {
     
     const newSongs = songsList.filter(s => s.createdAt && s.createdAt.seconds > lastChecked);
     
-    const dot = document.getElementById('navNotifDot');
     const badge = document.getElementById('settingsNotifBadge');
     if (newSongs.length > 0) {
-        if(dot) dot.style.display = 'block';
         if(badge) {
             badge.innerText = `${newSongs.length} ថ្មី`;
             badge.style.display = 'inline-block';
         }
     } else {
-        if(dot) dot.style.display = 'none';
         if(badge) badge.style.display = 'none';
     }
 }
@@ -667,8 +658,6 @@ function checkNewSongsNotification() {
 function markNotificationsAsRead() {
     if (songsList && songsList.length > 0 && songsList[0].createdAt) {
         localStorage.setItem('last_seen_song_time', songsList[0].createdAt.seconds);
-        const dot = document.getElementById('navNotifDot');
-        if(dot) dot.style.display = 'none';
         const badge = document.getElementById('settingsNotifBadge');
         if(badge) badge.style.display = 'none';
     }

@@ -1217,9 +1217,8 @@ function openModernNotifScreen() {
     const dot = document.getElementById('navNotifDot');
     if(dot) dot.style.display = 'none';
 
-    switchModernTab('news');
+    screen.dataset.activeTab = 'news';
     loadModernAdminMessages();
-    renderModernNewSongs();
 }
 
 function closeModernNotifScreen() {
@@ -1383,48 +1382,6 @@ function setModernSongMention(song, keepPickerOpen = false) {
 function getModernSongMentionStatus() {
     const status = document.getElementById('modSongStatusSelect');
     return status && status.value === 'pending' ? 'pending' : 'updated';
-}
-
-function switchModernTab(tabName) {
-    if (tabName === 'songs') closeModernNotifComposer();
-    document.getElementById('modernNotifScreen').dataset.activeTab = tabName;
-    const btnNews = document.getElementById('modTabNews');
-    const btnSongs = document.getElementById('modTabSongs');
-    const contentNews = document.getElementById('modContentNews');
-    const contentSongs = document.getElementById('modContentSongs');
-    const messageInput = document.getElementById('modAdminMsgInput');
-
-    if (tabName === 'songs' && messageInput && document.activeElement === messageInput) {
-        messageInput.blur();
-    }
-
-    if (tabName === 'news') {
-        btnNews.style.background = 'var(--primary)';
-        btnNews.style.color = 'white';
-        btnNews.style.border = 'none';
-        btnNews.style.boxShadow = '0 4px 10px rgba(37,99,235,0.2)';
-        
-        btnSongs.style.background = 'var(--card-bg)';
-        btnSongs.style.color = 'var(--text-muted)';
-        btnSongs.style.border = '1px solid var(--border)';
-        btnSongs.style.boxShadow = 'none';
-
-        contentNews.style.display = 'flex';
-        contentSongs.style.display = 'none';
-    } else {
-        btnSongs.style.background = 'var(--primary)';
-        btnSongs.style.color = 'white';
-        btnSongs.style.border = 'none';
-        btnSongs.style.boxShadow = '0 4px 10px rgba(37,99,235,0.2)';
-        
-        btnNews.style.background = 'var(--card-bg)';
-        btnNews.style.color = 'var(--text-muted)';
-        btnNews.style.border = '1px solid var(--border)';
-        btnNews.style.boxShadow = 'none';
-
-        contentSongs.style.display = 'flex';
-        contentNews.style.display = 'none';
-    }
 }
 
 function sendModernAdminMessage() {
