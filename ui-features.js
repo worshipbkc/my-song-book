@@ -1586,6 +1586,32 @@ function loadModernAdminMessages() {
                     if (trigger) trigger.setAttribute('aria-expanded', 'false');
                 });
                 menu.classList.toggle('is-open', willOpen);
+                if (willOpen) {
+                    const items = menu.querySelector('.modern-notif-menu-items');
+                    if (items) {
+                        items.style.position = 'fixed';
+                        items.style.right = 'auto';
+                        items.style.left = '0px';
+                        items.style.top = '0px';
+
+                        const rect = button.getBoundingClientRect();
+                        const menuWidth = items.offsetWidth || 142;
+                        const menuHeight = items.offsetHeight || 74;
+                        const viewportWidth = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+                        const viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+
+                        let left = rect.right - menuWidth;
+                        left = Math.max(8, Math.min(left, viewportWidth - menuWidth - 8));
+
+                        let top = rect.bottom + 4;
+                        if (top + menuHeight > viewportHeight - 8) {
+                            top = Math.max(8, rect.top - menuHeight - 4);
+                        }
+
+                        items.style.left = `${left}px`;
+                        items.style.top = `${top}px`;
+                    }
+                }
                 button.setAttribute('aria-expanded', String(willOpen));
                 return;
             }
