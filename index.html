@@ -764,16 +764,23 @@
         <div class="modal-drag-handle"></div>
         <h3 id="playlistModalTitle" style="font-size: 1.1rem; margin-bottom: 10px;">📂 បង្កើត Playlist ថ្មី</h3>
         <input type="hidden" id="playlistTargetSongId">
+
         <div id="playlistCreateFields">
             <div class="form-group">
                 <label>ឈ្មោះ Playlist ថ្មី (ផ្ទាល់ខ្លួន)</label>
                 <input type="text" id="newPlaylistName" placeholder="ឧទាហរណ៍៖ ថ្វាយបង្គំថ្ងៃអាទិត្យ">
             </div>
-            <button type="button" onclick="saveNewPlaylist()" style="width: 100%; padding: 12px; border-radius: 8px; border: none; font-weight: 600; background: var(--primary); color: white; font-size:0.9rem; margin-bottom: 16px;">+ បង្កើត Playlist</button>
+            <button type="button" onclick="saveNewPlaylist()" style="width: 100%; padding: 12px; border-radius: 8px; border: none; font-weight: 600; background: var(--primary); color: white; font-size:0.9rem; margin-bottom: 12px;">+ បង្កើត Playlist</button>
         </div>
+
+        <div id="existingPlaylistsContainer" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border);">
+            <div style="font-size:0.9rem; font-weight:600; margin-bottom:8px; color: var(--text);">ឬជ្រើសរើស Playlist ដែលមានស្រាប់៖</div>
+            <div id="existingPlaylistsList" style="display: flex; flex-direction: column; gap: 8px; max-height: 180px; overflow-y: auto;"></div>
+        </div>
+
         <div id="adminSetlistContainer" style="display: none; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--border);">
             <div style="font-size:0.9rem; font-weight:600; margin-bottom:8px; color: var(--primary);">សម្រាប់ Editor: ដាក់ចូល Setlist (Public)</div>
-            <div id="existingSetlistsList" style="display: flex; flex-direction: column; gap: 8px;"></div>
+            <div id="existingSetlistsList" style="display: flex; flex-direction: column; gap: 8px; max-height: 180px; overflow-y: auto;"></div>
         </div>
 
         <div style="text-align: right; margin-top: 18px;">
