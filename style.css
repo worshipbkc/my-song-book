@@ -4825,14 +4825,6 @@ body.no-scroll.modern-notif-open {
     padding-right: 38px;
 }
 
-.modern-notif-card.is-menu-open .modern-notif-message-text {
-    margin-top: 82px;
-}
-
-.modern-notif-card.is-menu-open .modern-notif-song-mention {
-    margin-top: 82px;
-}
-
 .modern-notif-card-label {
     color: var(--text);
     font-size: 0.8rem;
