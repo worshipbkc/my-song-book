@@ -1446,7 +1446,8 @@ function updateModernNotifCharacterCount() {
 
 function editModernAdminMessage(button) {
     if (!isAdmin) return;
-    const card = button.closest('[data-message-id]');
+    const floatingItems = button.closest('.modern-notif-menu-items.is-floating');
+    const card = button.closest('[data-message-id]') || (floatingItems && floatingItems.__modernNotifOwnerCard);
     const messageText = card && card.querySelector('.modern-notif-message-text');
     const messageInput = document.getElementById('modAdminMsgInput');
     if (!messageText || !messageInput) return;
@@ -1504,13 +1505,16 @@ function cancelModernMessageEdit() {
 }
 
 function closeAllModernNotifMenus() {
+    document.querySelectorAll('.modern-notif-menu-items.is-floating').forEach(items => {
+        const ownerMenu = items.__modernNotifOwnerMenu;
+        items.classList.remove('is-floating');
+        items.removeAttribute('style');
+        if (ownerMenu) ownerMenu.appendChild(items);
+        items.__modernNotifOwnerMenu = null;
+        items.__modernNotifOwnerCard = null;
+    });
+
     document.querySelectorAll('.modern-notif-card-menu.is-open').forEach(menu => {
-        const items = menu.querySelector('.modern-notif-menu-items');
-        if (items) {
-            items.classList.remove('is-floating');
-            items.removeAttribute('style');
-            menu.appendChild(items);
-        }
         menu.classList.remove('is-open');
         const trigger = menu.querySelector('[data-message-action="menu"]');
         if (trigger) trigger.setAttribute('aria-expanded', 'false');
@@ -1527,6 +1531,8 @@ function openFloatingModernNotifMenu(menu, button) {
     button.setAttribute('aria-expanded', 'true');
     screen.appendChild(items);
     items.classList.add('is-floating');
+    items.__modernNotifOwnerMenu = menu;
+    items.__modernNotifOwnerCard = menu.closest('[data-message-id]');
 
     const rect = button.getBoundingClientRect();
     const width = 142;
@@ -1607,7 +1613,8 @@ function loadModernAdminMessages() {
     if (!container.dataset.actionsBound) {
         container.addEventListener('click', event => {
             const button = event.target.closest('[data-message-action]');
-            if (!button || !container.contains(button)) return;
+            const isFloatingAction = button && button.closest('.modern-notif-menu-items.is-floating');
+            if (!button || (!container.contains(button) && !isFloatingAction)) return;
             if (button.dataset.messageAction === 'menu') {
                 const menu = button.closest('.modern-notif-card-menu');
                 const willOpen = !menu.classList.contains('is-open');
@@ -1621,7 +1628,8 @@ function loadModernAdminMessages() {
             }
             if (button.dataset.messageAction === 'edit') editModernAdminMessage(button);
             if (button.dataset.messageAction === 'delete') {
-                const card = button.closest('[data-message-id]');
+                const floatingItems = button.closest('.modern-notif-menu-items.is-floating');
+                const card = button.closest('[data-message-id]') || (floatingItems && floatingItems.__modernNotifOwnerCard);
                 if (card) deleteModernAdminMessage(card.dataset.messageId);
             }
         });

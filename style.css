@@ -4916,6 +4916,8 @@ body.no-scroll.modern-notif-open {
     display: grid;
     width: 142px;
     min-width: 142px;
+    isolation: isolate;
+    pointer-events: auto;
 }
 
 .modern-notif-menu-items button {
