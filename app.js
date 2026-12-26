@@ -36,6 +36,11 @@ let firestoreReachable = null;
 let songsList = [];          
 let customAlbums = ['ទំនុកដំកើង', 'ទំនុកខ្មែរបរិសុទ្ធ'];
 let playlists = readStoredJson('user_playlists', {}, isStoredPlaylistMap);
+let playlistDataReady = false;
+let playlistDataLoadFailed = false;
+let playlistCreationPromptPending = false;
+let hasAutoPromptedPlaylistCreation = false;
+let pendingPlaylistSongId = null;
 let globalSetlists = {};
 let hasCheckedMonthlySetlists = false;
 
@@ -560,6 +565,8 @@ function listenToSongsChanges() {
 }
 
 function switchTab(tabName, returnTab = tabName) {
+    if (tabName !== 'playlists') pendingPlaylistSongId = null;
+
     if (tabName === 'songs') {
         if (returnTab === 'songs') {
             songsReturnTab = null;
@@ -613,7 +620,9 @@ function switchTab(tabName, returnTab = tabName) {
     } else if (tabName === 'playlists') {
         if (mainHeader) mainHeader.style.display = 'none';
         document.getElementById('viewPlaylists').classList.add('active');
+        playlistCreationPromptPending = true;
         renderPlaylistsView();
+        maybeOpenEmptyPlaylistCreateModal();
     } else if (tabName === 'settings') {
         if (mainHeader) mainHeader.style.display = 'none';
         document.getElementById('viewSettings').classList.add('active');
@@ -931,6 +940,8 @@ function markFetchCompleted() {
 function listenToAuth() {
     auth.onAuthStateChanged((user) => {
         currentUser = user;
+        playlistDataReady = !user;
+        playlistDataLoadFailed = false;
         if (user) {
             const email = (user.email || '').trim().toLowerCase();
 
@@ -961,14 +972,22 @@ function listenToAuth() {
                         syncPlaylistsToCloud();
                     }
                 }
+                playlistDataReady = true;
+                renderPlaylistsView();
+                maybeOpenEmptyPlaylistCreateModal();
             }).catch((error) => {
                 console.error('Unable to load user data:', error);
+                playlistDataReady = true;
+                playlistDataLoadFailed = true;
+                renderPlaylistsView();
+                showToast('មិនអាចទាញយក Playlist ពី Cloud បានទេ', 'warning');
             });
 
         } else { 
             isAdmin = false; 
             isEditor = false; 
             updateUIRoles(); 
+            maybeOpenEmptyPlaylistCreateModal();
         }
     });
 }
@@ -1410,21 +1429,24 @@ function renderPlaylistsView() {
     const grid = document.getElementById('playlistsGrid');
     if (!grid) return;
 
+    const createButton = document.getElementById('createPlaylistButton');
+    const customKeys = Object.keys(playlists).filter(k => k !== 'Favorite');
+    if (createButton) createButton.hidden = customKeys.length === 0;
+
     if (!isDataLoaded) {
         grid.innerHTML = getCollectionSkeletonHTML(6);
         return;
     }
 
-    const keys = Object.keys(playlists);
-    
-    const customKeys = keys.filter(k => k !== 'Favorite');
-    
     if (customKeys.length === 0) { 
         grid.innerHTML = `
             <div class="empty-state" style="margin-top: 30px; grid-column: 1 / -1;">
                 <i class="fa-regular fa-folder-open empty-icon" style="font-size: 3.5rem; margin-bottom: 10px;"></i>
                 <div class="empty-title" style="font-size: 1.1rem;">ពុំទាន់មាន Playlist ទេ</div>
-                <div class="empty-desc" style="font-size: 0.85rem;">ចុចប៊ូតុង "បង្កើតថ្មី" ខាងលើ ដើម្បីរៀបចំបទចម្រៀងសម្រាប់ការថ្វាយបង្គំ។</div>
+                <div class="empty-desc" style="font-size: 0.85rem;">បង្កើត Playlist ដើម្បីរៀបចំបទចម្រៀងសម្រាប់ការថ្វាយបង្គំ។</div>
+                <button class="empty-action-button empty-playlist-create-button" type="button" onclick="openCreatePlaylistModal()">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i> បង្កើត Playlist ថ្មី
+                </button>
             </div>`; 
         return; 
     }
@@ -1433,7 +1455,7 @@ function renderPlaylistsView() {
         const count = (playlists[pName] || []).length;
         
         return `
-            <div class="folder-card" data-playlist-name="${escapeHtml(pName)}" onclick="filterByPlaylist(this.dataset.playlistName)">
+            <div class="folder-card" data-playlist-name="${escapeHtml(pName)}" onclick="selectPlaylistCard(this.dataset.playlistName)">
                 <button class="folder-delete-btn" onclick="deletePlaylist(event, this.parentElement.dataset.playlistName)"><i class="fa-solid fa-trash"></i></button>
                 <div class="folder-icon-wrapper">
                     <i class="fa-solid fa-list-ul"></i>
@@ -1442,6 +1464,19 @@ function renderPlaylistsView() {
                 <div class="folder-count">${count} បទ</div>
             </div>`;
     }).join('');
+}
+
+function maybeOpenEmptyPlaylistCreateModal() {
+    if (!playlistCreationPromptPending || !playlistDataReady || playlistDataLoadFailed || hasAutoPromptedPlaylistCreation) return;
+
+    const view = document.getElementById('viewPlaylists');
+    if (!view || !view.classList.contains('active')) return;
+
+    playlistCreationPromptPending = false;
+    if (Object.keys(playlists).some(name => name !== 'Favorite')) return;
+
+    hasAutoPromptedPlaylistCreation = true;
+    openCreatePlaylistModal();
 }
 
 function renderSettingsView() {
@@ -1825,9 +1860,17 @@ function openModal(modalId) {
 function closeModal(modalId) { 
     document.getElementById(modalId).classList.remove('active'); 
     document.body.classList.remove('no-scroll');
+    if (modalId === 'playlistModal') pendingPlaylistSongId = null;
 }
 
-function openCreatePlaylistModal() { openModal('playlistModal'); }
+function openCreatePlaylistModal() {
+    document.getElementById('playlistTargetSongId').value = pendingPlaylistSongId || '';
+    document.getElementById('newPlaylistName').value = '';
+    document.getElementById('playlistModalTitle').textContent = '📂 បង្កើត Playlist ថ្មី';
+    document.getElementById('playlistCreateFields').hidden = false;
+    document.getElementById('adminSetlistContainer').style.display = 'none';
+    openModal('playlistModal');
+}
 
 function getSortedSetlistNames(setlists) {
     const khmerDigits = '០១២៣៤៥៦៧៨៩';
@@ -1851,24 +1894,42 @@ function getSortedSetlistNames(setlists) {
     });
 }
 
-function openPlaylistChooserModal(songId) {
-    document.getElementById('playlistTargetSongId').value = songId;
-    
-    const listContainer = document.getElementById('existingPlaylistsList');
-    const customPlaylists = Object.keys(playlists).filter(name => name !== 'Favorite');
-    if (customPlaylists.length === 0) listContainer.innerHTML = '<div style="font-size:0.75rem; color:var(--text-muted);">គ្មាន Playlist ស្រាប់ទេ</div>';
-    else listContainer.innerHTML = customPlaylists.map(p => `<button type="button" data-playlist-name="${escapeHtml(p)}" onclick="addSongToPlaylist(this.dataset.playlistName)" style="display:flex; justify-content:space-between; align-items:center; width:100%; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); padding:10px; font-size:0.85rem; margin-bottom: 6px;"><span>📂 ${escapeHtml(p)}</span><i class="fa-solid fa-plus"></i></button>`).join('');
-    
-    const setlistContainer = document.getElementById('adminSetlistContainer');
-    if (isEditor) {
-        const sKeys = getSortedSetlistNames(globalSetlists);
-        let sHtml = sKeys.map(w => `<button type="button" data-setlist-week="${escapeHtml(w)}" onclick="addSongToSetlist(this.dataset.setlistWeek)" style="display:flex; justify-content:space-between; align-items:center; width:100%; border:1px solid var(--primary); border-radius:8px; background:rgba(37,99,235,0.05); color:var(--primary); padding:10px; font-size:0.85rem; font-weight: 600; margin-bottom: 6px;"><span>📅 ${escapeHtml(w)}</span><i class="fa-solid fa-plus"></i></button>`).join('');
-        document.getElementById('existingSetlistsList').innerHTML = sHtml;
-        setlistContainer.style.display = 'block';
-    } else {
-        if(setlistContainer) setlistContainer.style.display = 'none';
+function beginAddSongToPlaylist(songId) {
+    if (!songId) {
+        showToast('មិនអាចកំណត់បទចម្រៀងសម្រាប់បន្ថែមបានទេ', 'error');
+        return;
     }
-    
+
+    pendingPlaylistSongId = songId;
+    switchTab('playlists');
+}
+
+function selectPlaylistCard(playlistName) {
+    if (pendingPlaylistSongId) {
+        addSongToPlaylist(playlistName);
+        return;
+    }
+
+    filterByPlaylist(playlistName);
+}
+
+function openSetlistChooserModal(songId) {
+    if (!isEditor) {
+        showToast('គណនីនេះមិនមានសិទ្ធិ Editor ទេ', 'error');
+        return;
+    }
+
+    pendingPlaylistSongId = null;
+    document.getElementById('playlistTargetSongId').value = songId;
+    document.getElementById('playlistCreateFields').hidden = true;
+    document.getElementById('playlistModalTitle').textContent = '📅 ដាក់បទទៅ Setlist';
+
+    const setlistContainer = document.getElementById('adminSetlistContainer');
+    const setlistNames = getSortedSetlistNames(globalSetlists);
+    document.getElementById('existingSetlistsList').innerHTML = setlistNames.length
+        ? setlistNames.map(week => `<button type="button" data-setlist-week="${escapeHtml(week)}" onclick="addSongToSetlist(this.dataset.setlistWeek)" style="display:flex; justify-content:space-between; align-items:center; width:100%; border:1px solid var(--primary); border-radius:8px; background:rgba(37,99,235,0.05); color:var(--primary); padding:10px; font-size:0.85rem; font-weight: 600; margin-bottom: 6px;"><span>📅 ${escapeHtml(week)}</span><i class="fa-solid fa-plus"></i></button>`).join('')
+        : '<div style="font-size:0.85rem; color:var(--text-muted);">មិនទាន់មាន Setlist ទេ</div>';
+    setlistContainer.style.display = 'block';
     openModal('playlistModal');
 }
 
@@ -1897,38 +1958,58 @@ async function addSongToSetlist(weekName) {
 }
 
 function addSongToPlaylist(playlistName) {
-    if (playlistName === 'Favorite') {
-        showToast('សូមចុចបេះដូង ដើម្បីបន្ថែមបទទៅ Favorite', 'info');
-        closeModal('playlistModal');
+    const songId = pendingPlaylistSongId;
+    if (!songId || !playlists[playlistName]) {
+        showToast('មិនអាចបន្ថែមបទទៅ Playlist នេះបានទេ', 'error');
         return;
     }
-    const songId = document.getElementById('playlistTargetSongId').value;
-    if (!playlists[playlistName]) playlists[playlistName] = [];
-    if (!playlists[playlistName].includes(songId)) { 
-        playlists[playlistName].push(songId); 
-        writeStoredJson('user_playlists', playlists);
+
+    if (playlists[playlistName].includes(songId)) {
+        showToast('បទនេះមានក្នុង Playlist រួចហើយ', 'info');
+    } else {
+        playlists[playlistName].push(songId);
+        if (!writeStoredJson('user_playlists', playlists)) {
+            playlists[playlistName].pop();
+            pendingPlaylistSongId = null;
+            renderPlaylistsView();
+            return;
+        }
         syncPlaylistsToCloud();
-        showToast('បានបញ្ចូលទៅ Playlist ជោគជ័យ', 'success'); 
+        showToast('បានបញ្ចូលទៅ Playlist ជោគជ័យ', 'success');
     }
-    closeModal('playlistModal');
+    pendingPlaylistSongId = null;
+    renderPlaylistsView();
 }
 
 function saveNewPlaylist() {
-    const input = document.getElementById('newPlaylistName'); const songId = document.getElementById('playlistTargetSongId').value; const name = input.value.trim();
-    if (!name) return;
+    const input = document.getElementById('newPlaylistName');
+    const songId = pendingPlaylistSongId || document.getElementById('playlistTargetSongId').value;
+    const name = input.value.trim();
+    if (!name) {
+        showToast('សូមបញ្ចូលឈ្មោះ Playlist ជាមុនសិន', 'warning');
+        return;
+    }
     if (name === 'Favorite') {
         showToast('ឈ្មោះ Favorite សម្រាប់ប៊ូតុងបេះដូងប៉ុណ្ណោះ', 'warning');
         return;
     }
-    if (!playlists[name]) { 
-        playlists[name] = songId ? [songId] : []; 
-        writeStoredJson('user_playlists', playlists);
-        syncPlaylistsToCloud();
-        input.value = ''; 
-        closeModal('playlistModal'); 
-        renderPlaylistsView(); 
-        showToast('បង្កើត Playlist ថ្មីជោគជ័យ', 'success'); 
+    if (playlists[name]) {
+        showToast('មាន Playlist ឈ្មោះនេះរួចហើយ', 'warning');
+        return;
     }
+
+    playlists[name] = songId ? [songId] : [];
+    if (!writeStoredJson('user_playlists', playlists)) {
+        delete playlists[name];
+        return;
+    }
+    syncPlaylistsToCloud();
+    input.value = '';
+    pendingPlaylistSongId = null;
+    document.getElementById('playlistTargetSongId').value = '';
+    closeModal('playlistModal');
+    renderPlaylistsView();
+    showToast('បង្កើត Playlist ថ្មីជោគជ័យ', 'success');
 }
 
 function deletePlaylist(event, pName) { 
@@ -2345,12 +2426,13 @@ function renderSongsListOnly(isAppending = false, startIndex = 0) {
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
                         <div class="song-artist selectable-text">🎤 ${escapeHtml(song.artist || 'មិនស្គាល់')} ${keyHtml}</div>
-                        <button class="btn-add-playlist-title" onclick="openPlaylistChooserModal('${escapeHtml(song.id)}')"><i class="fa-solid fa-plus"></i> Playlist</button>
+                        <button class="btn-add-playlist-title" onclick="beginAddSongToPlaylist('${escapeHtml(song.id)}')"><i class="fa-solid fa-plus"></i> Playlist</button>
                     </div>
                     <div class="card-dropdown" id="dropdown-${song.id}">
                         ${mediaUrl ? `<button class="card-dropdown-item" data-media-url="${escapeHtml(mediaUrl)}" onclick="openSongMedia(this)"><i class="fa-solid fa-play"></i> ស្តាប់ភ្លេង</button>` : ''}
                         <button class="card-dropdown-item" onclick="shareSongImage('${escapeHtml(song.id)}')"><i class="fa-solid fa-share-nodes"></i> Share ចម្រៀង</button>
                         <button class="card-dropdown-item" onclick="downloadSongAction('${escapeHtml(song.id)}')"><i class="fa-solid fa-download"></i> Save ទុក</button>
+                        ${isEditor ? `<button class="card-dropdown-item editor-only" onclick="openSetlistChooserModal('${escapeHtml(song.id)}')"><i class="fa-solid fa-calendar-plus"></i> ដាក់ចូល Setlist</button>` : ''}
                         ${(isCustomPlaylist) ? `<button class="card-dropdown-item danger" onclick="removeSongFromPlaylist('${escapeHtml(song.id)}', event)"><i class="fa-solid fa-minus"></i> ដកចេញពី Playlist</button>` : ''}
                         ${(isSetlistAdmin) ? `<button class="card-dropdown-item danger" onclick="removeSongFromSetlist('${escapeHtml(song.id)}', event)"><i class="fa-solid fa-minus"></i> ដកចេញពី Setlist</button>` : ''}
                         <button class="card-dropdown-item editor-only" onclick="openEditSongModal('${escapeHtml(song.id)}')"><i class="fa-solid fa-pen"></i> កែប្រែ (Edit)</button>

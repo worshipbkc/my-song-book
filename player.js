@@ -820,6 +820,6 @@ function handlePlayerAction(actionType) {
     }
     else if (actionType === 'playlist') { 
         closeAppleFullScreenPlayer(); 
-        openPlaylistChooserModal(songId); 
+        beginAddSongToPlaylist(songId); 
     }
 }

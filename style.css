@@ -4796,7 +4796,7 @@ body.no-scroll.modern-notif-open {
     border-radius: 19px;
     background: var(--card-bg);
     box-shadow: 0 5px 18px rgba(15, 23, 42, 0.045);
-    animation: modern-notif-card-in 0.2s ease-out both;
+    animation: modern-notif-card-in 0.2s ease-out;
 }
 
 .modern-notif-card-icon {
@@ -4866,6 +4866,10 @@ body.no-scroll.modern-notif-open {
     z-index: 3;
 }
 
+.modern-notif-card-menu.is-open {
+    z-index: 100004;
+}
+
 .modern-notif-menu-trigger {
     display: inline-flex;
     width: 34px;
@@ -4901,9 +4905,7 @@ body.no-scroll.modern-notif-open {
 }
 
 .modern-notif-card-menu.is-open .modern-notif-menu-items {
-    position: fixed;
     display: grid;
-    z-index: 100003;
 }
 
 .modern-notif-menu-items button {
