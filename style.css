@@ -831,6 +831,26 @@ body.dark-mode .skeleton-img, body.dark-mode .skeleton-line, body.dark-mode .ske
     pointer-events: auto; 
     opacity: 1; 
 }
+
+#customConfirmModal {
+    align-items: center !important;
+    justify-content: center !important;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    padding: 20px !important;
+}
+
+#customConfirmModal .modal-content {
+    width: min(320px, calc(100vw - 40px)) !important;
+    max-height: calc(100dvh - 40px) !important;
+    margin: auto !important;
+    border-radius: 24px !important;
+    border: 1px solid var(--border);
+    transform: none !important;
+    align-self: auto !important;
+    overflow-y: auto;
+}
 .modal-content { background: var(--card-bg); color: var(--text); padding: 20px 16px; border-radius: 20px 20px 0 0; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; border-top: 1px solid var(--border); transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); margin: 0 auto; }
 .modal.active .modal-content { transform: translateY(0); }
 .modal-drag-handle { width: 40px; height: 5px; background: var(--border); border-radius: 3px; margin: 0 auto 15px auto; }
@@ -2730,6 +2750,13 @@ body.dark-mode .ripple-effect {
     max-width: 400px !important;
 }
 
+.toast span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    line-height: 1.45;
+}
+
 .toast {
     background: rgba(15, 23, 42, 0.95) !important;
     backdrop-filter: blur(12px) !important;
@@ -2743,6 +2770,8 @@ body.dark-mode .ripple-effect {
     align-items: center !important;
     gap: 10px !important;
     box-shadow: 0 10px 30px rgba(0,0,0,0.2) !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
     
     /* ត្រៀមចលនាលោតពីលើចុះក្រោម */
     opacity: 0 !important;
@@ -2892,10 +2921,69 @@ body.dark-mode ::-webkit-scrollbar-thumb:hover {
     padding: 12px 10px !important;
 }
 
-/* តម្រឹម Header របស់ Playlist */
-#viewPlaylists > div:first-child {
+#viewPlaylists > .playlist-view-header {
     margin-top: 10px !important;
     padding: 0 !important;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.playlist-view-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.playlist-view-heading h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.playlist-back-button,
+.playlist-create-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.playlist-back-button {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.playlist-create-button {
+    border: 0;
+    background: var(--primary);
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
+    font-size: 1rem;
+}
+
+.playlist-create-button[hidden] {
+    display: none;
+}
+
+.playlist-back-button:active,
+.playlist-create-button:active {
+    transform: scale(0.94);
+}
+
+.empty-playlist-create-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
 }
 
 /* Responsive album artwork library */
@@ -4734,7 +4822,7 @@ body.no-scroll.modern-notif-open {
     justify-content: space-between;
     gap: 4px 10px;
     margin-bottom: 7px;
-    padding-right: 32px;
+    padding-right: 38px;
 }
 
 .modern-notif-card-label {
@@ -4750,6 +4838,9 @@ body.no-scroll.modern-notif-open {
     color: var(--text-muted);
     font-size: 0.68rem;
     font-weight: 600;
+    min-width: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
 }
 
 .modern-notif-edited-label {
@@ -5097,6 +5188,24 @@ body.no-scroll.modern-notif-open {
         grid-template-columns: 38px minmax(0, 1fr);
         gap: 10px;
         padding: 13px;
+    }
+
+    .modern-notif-card-top {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        column-gap: 6px;
+        padding-right: 34px;
+    }
+
+    .modern-notif-card-label {
+        white-space: nowrap;
+    }
+
+    .modern-notif-card-time {
+        justify-content: flex-end;
+        max-width: 118px;
+        line-height: 1.35;
     }
 
     .modern-notif-card-icon {

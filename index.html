@@ -27,7 +27,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=20261221l">
+    <link rel="stylesheet" href="style.css?v=20261221m">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
@@ -237,25 +237,19 @@
             </div>
 
             <div class="app-view" id="viewPlaylists">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-top: 5px;">
-            
-            <!-- ប៊ូតុងថយក្រោយ និងចំណងជើង -->
-            <div style="display: flex; align-items: center; gap: 12px;">
-                <button onclick="switchTab('home')" style="background: var(--card-bg); border: 1px solid var(--border); color: var(--text); width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.05); transition: 0.2s;">
-                    <i class="fa-solid fa-arrow-left"></i>
-                </button>
-                <h2 style="font-size: 1.1rem; margin: 0; font-weight: 700;">បណ្ដុំបទចម្រៀង</h2>
-            </div>
+                <div class="playlist-view-header">
+                    <div class="playlist-view-heading">
+                        <button class="playlist-back-button" type="button" onclick="switchTab('home')" aria-label="ត្រឡប់ទៅទំព័រដើម">
+                            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                        </button>
+                        <h2>បណ្ដុំបទចម្រៀង</h2>
+                    </div>
+                    <button id="createPlaylistButton" class="playlist-create-button" type="button" onclick="openCreatePlaylistModal()" aria-label="បង្កើត Playlist ថ្មី" title="បង្កើត Playlist ថ្មី" hidden>
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    </button>
+                </div>
 
-            <!-- ប៊ូតុងបង្កើតថ្មី -->
-            <button class="btn-add-playlist-title" onclick="openCreatePlaylistModal()" style="background: var(--primary); color: white; padding: 6px 12px; border-radius: 8px; font-size: 0.75rem; border: none; font-weight: 600; box-shadow: 0 4px 10px rgba(37,99,235,0.2);">
-                <i class="fa-solid fa-plus"></i> បង្កើតថ្មី
-            </button>
-            
-         </div>
-        
-            <!-- មានតែ Playlist ផ្ទាល់ខ្លួនប៉ុណ្ណោះ លែងមាន Favorite ទៀតហើយ -->
-         <div class="section-grid" id="playlistsGrid"></div>
+                <div class="section-grid" id="playlistsGrid"></div>
             </div>
 
             <div class="app-view" id="viewSettings">
@@ -766,20 +760,17 @@
 
 <!-- Modal សម្រាប់ Playlist -->
 <div class="modal" id="playlistModal">
-    <div class="modal-content">
+    <div class="modal-content" aria-labelledby="playlistModalTitle">
         <div class="modal-drag-handle"></div>
-        <h3 style="font-size: 1.1rem; margin-bottom: 10px;">📂 បង្កើត / ជ្រើសរើស Playlist</h3>
+        <h3 id="playlistModalTitle" style="font-size: 1.1rem; margin-bottom: 10px;">📂 បង្កើត Playlist ថ្មី</h3>
         <input type="hidden" id="playlistTargetSongId">
-        <div class="form-group">
-            <label>ឈ្មោះ Playlist ថ្មី (ផ្ទាល់ខ្លួន)</label>
-            <input type="text" id="newPlaylistName" placeholder="ឧទាហរណ៍៖ ថ្វាយបង្គំថ្ងៃអាទិត្យ">
+        <div id="playlistCreateFields">
+            <div class="form-group">
+                <label>ឈ្មោះ Playlist ថ្មី (ផ្ទាល់ខ្លួន)</label>
+                <input type="text" id="newPlaylistName" placeholder="ឧទាហរណ៍៖ ថ្វាយបង្គំថ្ងៃអាទិត្យ">
+            </div>
+            <button type="button" onclick="saveNewPlaylist()" style="width: 100%; padding: 12px; border-radius: 8px; border: none; font-weight: 600; background: var(--primary); color: white; font-size:0.9rem; margin-bottom: 16px;">+ បង្កើត Playlist</button>
         </div>
-        <button type="button" onclick="saveNewPlaylist()" style="width: 100%; padding: 12px; border-radius: 8px; border: none; font-weight: 600; background: var(--primary); color: white; font-size:0.9rem; margin-bottom: 16px;">+ បង្កើតថ្មី</button>
-        
-        <div style="font-size:0.9rem; font-weight:600; margin-bottom:8px;">ឬបន្ថែមទៅ Playlist ផ្ទាល់ខ្លួន៖</div>
-        <div id="existingPlaylistsList" style="max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;"></div>
-
-        <!-- ផ្នែកបន្ថែមថ្មីសម្រាប់ ADMIN -->
         <div id="adminSetlistContainer" style="display: none; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--border);">
             <div style="font-size:0.9rem; font-weight:600; margin-bottom:8px; color: var(--primary);">សម្រាប់ Editor: ដាក់ចូល Setlist (Public)</div>
             <div id="existingSetlistsList" style="display: flex; flex-direction: column; gap: 8px;"></div>
@@ -829,7 +820,7 @@
     </div>
 </div>
 <!-- Custom Confirm Dialog ជំនួសឱ្យ confirm() របស់ Browser -->
-<div class="modal" id="customConfirmModal" style="z-index: 99999;">
+<div class="modal custom-confirm-modal" id="customConfirmModal" style="z-index: 100001;">
     <!-- ប្រើ style ផ្ទាល់ដើម្បីឱ្យវានៅចំកណ្តាលទោះលើ Mobile ក៏ដោយ (ព្រោះវាជា Alert) -->
     <div class="modal-content" style="max-width: 320px !important; margin: auto !important; border-radius: 24px !important; padding: 24px !important; text-align: center; align-self: center !important;">
         <div style="font-size: 3.5rem; color: var(--danger); margin-bottom: 15px;">
@@ -920,13 +911,13 @@
 </div>
 <script src="language.js"></script>
 <script src="ui-features.js?v=20261221l"></script>
-<script src="player.js?v=20261215b"></script>
+<script src="player.js?v=20261221a"></script>
 <script src="tuner.js"></script>
 <script src="admin.js?v=20261221a"></script>
 <script src="app-storage.js?v=20261219a"></script>
 <script src="app-settings.js?v=20261219a"></script>
 <script src="app-search.js?v=20261219d"></script>
-<script src="app.js?v=20261221b"></script>
+<script src="app.js?v=20261221d"></script>
 
 <div class="app-view" id="viewTuner">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-top: 5px;">
