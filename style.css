@@ -3411,6 +3411,12 @@ body.dark-mode ::-webkit-scrollbar-thumb:hover {
 }
 
 @media (max-width: 767px) {
+    .sticky-action-bar,
+    .home-sticky-wrapper,
+    .albums-header {
+        top: env(safe-area-inset-top) !important;
+    }
+
     .theme-settings-modal {
         max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
         padding: 28px 22px calc(24px + env(safe-area-inset-bottom)) !important;
