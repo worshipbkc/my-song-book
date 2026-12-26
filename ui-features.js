@@ -1223,6 +1223,7 @@ function openModernNotifScreen() {
 
 function closeModernNotifScreen() {
     const screen = document.getElementById('modernNotifScreen');
+    closeAllModernNotifMenus();
     closeModernNotifComposer();
     if (modernNotifMessagesUnsubscribe) {
         modernNotifMessagesUnsubscribe();
@@ -1303,20 +1304,12 @@ function setupModernNotifComposer() {
             if (mentionPanel) mentionPanel.hidden = true;
             if (mentionToggle) mentionToggle.setAttribute('aria-expanded', 'false');
         }
-        document.querySelectorAll('.modern-notif-card-menu.is-open').forEach(menu => {
-            menu.classList.remove('is-open');
-            const button = menu.querySelector('[data-message-action="menu"]');
-            if (button) button.setAttribute('aria-expanded', 'false');
-        });
+        closeAllModernNotifMenus();
     });
 
     document.addEventListener('keydown', event => {
         if (event.key !== 'Escape') return;
-        document.querySelectorAll('.modern-notif-card-menu.is-open').forEach(menu => {
-            menu.classList.remove('is-open');
-            const button = menu.querySelector('[data-message-action="menu"]');
-            if (button) button.setAttribute('aria-expanded', 'false');
-        });
+        closeAllModernNotifMenus();
     });
 
     modernNotifComposerListenersAttached = true;
@@ -1510,6 +1503,44 @@ function cancelModernMessageEdit() {
     updateModernNotifCharacterCount();
 }
 
+function closeAllModernNotifMenus() {
+    document.querySelectorAll('.modern-notif-card-menu.is-open').forEach(menu => {
+        const items = menu.querySelector('.modern-notif-menu-items');
+        if (items) {
+            items.classList.remove('is-floating');
+            items.removeAttribute('style');
+            menu.appendChild(items);
+        }
+        menu.classList.remove('is-open');
+        const trigger = menu.querySelector('[data-message-action="menu"]');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    });
+}
+
+function openFloatingModernNotifMenu(menu, button) {
+    closeAllModernNotifMenus();
+    const items = menu.querySelector('.modern-notif-menu-items');
+    const screen = document.getElementById('modernNotifScreen');
+    if (!items || !screen) return;
+
+    menu.classList.add('is-open');
+    button.setAttribute('aria-expanded', 'true');
+    screen.appendChild(items);
+    items.classList.add('is-floating');
+
+    const rect = button.getBoundingClientRect();
+    const width = 142;
+    const height = items.offsetHeight || 74;
+    const viewportWidth = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const left = Math.max(8, Math.min(rect.right - width, viewportWidth - width - 8));
+    let top = rect.bottom + 4;
+    if (top + height > viewportHeight - 8) top = Math.max(8, rect.top - height - 4);
+
+    items.style.left = `${left}px`;
+    items.style.top = `${top}px`;
+}
+
 function deleteModernAdminMessage(messageId) {
     if (!isAdmin) return;
     showCustomConfirm(
@@ -1580,20 +1611,13 @@ function loadModernAdminMessages() {
             if (button.dataset.messageAction === 'menu') {
                 const menu = button.closest('.modern-notif-card-menu');
                 const willOpen = !menu.classList.contains('is-open');
-                container.querySelectorAll('.modern-notif-card-menu.is-open').forEach(openMenu => {
-                    openMenu.classList.remove('is-open');
-                    const trigger = openMenu.querySelector('[data-message-action="menu"]');
-                    if (trigger) trigger.setAttribute('aria-expanded', 'false');
-                });
-                menu.classList.toggle('is-open', willOpen);
-                button.setAttribute('aria-expanded', String(willOpen));
+                if (willOpen) openFloatingModernNotifMenu(menu, button);
+                else closeAllModernNotifMenus();
                 return;
             }
             const menu = button.closest('.modern-notif-card-menu');
             if (menu) {
-                menu.classList.remove('is-open');
-                const trigger = menu.querySelector('[data-message-action="menu"]');
-                if (trigger) trigger.setAttribute('aria-expanded', 'false');
+                closeAllModernNotifMenus();
             }
             if (button.dataset.messageAction === 'edit') editModernAdminMessage(button);
             if (button.dataset.messageAction === 'delete') {

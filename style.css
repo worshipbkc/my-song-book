@@ -4908,6 +4908,16 @@ body.no-scroll.modern-notif-open {
     display: grid;
 }
 
+.modern-notif-menu-items.is-floating {
+    position: fixed;
+    top: 0;
+    right: auto;
+    z-index: 100002;
+    display: grid;
+    width: 142px;
+    min-width: 142px;
+}
+
 .modern-notif-menu-items button {
     display: flex;
     align-items: center;
