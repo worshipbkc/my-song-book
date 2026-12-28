@@ -8,11 +8,6 @@ const appSource = fs.readFileSync(
     path.join(__dirname, '..', 'app.js'),
     'utf8'
 );
-const htmlSource = fs.readFileSync(
-    path.join(__dirname, '..', 'index.html'),
-    'utf8'
-);
-
 function extractFunction(name) {
     const start = appSource.indexOf(`function ${name}(`);
     assert.notEqual(start, -1, `Could not find ${name}`);
@@ -103,31 +98,77 @@ test('empty Playlist prompt waits for data and opens only once', () => {
     assert.equal(openCount, 1);
 });
 
-test('adding a song opens the Playlist screen without opening a chooser modal', () => {
-    const visitedTabs = [];
+function createAddSongContext(playlists) {
+    const elements = {
+        playlistTargetSongId: { value: '' },
+        newPlaylistName: { value: '' },
+        playlistModalTitle: { textContent: '' },
+        playlistCreateFields: { hidden: false },
+        showPlaylistCreateFieldsBtn: { hidden: true },
+        existingPlaylistsContainer: { style: { display: 'none' } },
+        existingPlaylistsList: { innerHTML: '' },
+        adminSetlistContainer: { style: { display: 'none' } }
+    };
     const context = vm.createContext({
         pendingPlaylistSongId: null,
+        playlists,
+        globalSetlists: {},
+        isEditor: false,
+        document: {
+            body: { classList: { add() {} } },
+            getElementById(id) {
+                return elements[id] || null;
+            }
+        },
+        escapeHtml(value) {
+            return String(value);
+        },
         showToast() {},
-        switchTab(tabName) {
-            visitedTabs.push(tabName);
-        }
+        openModal() {}
     });
 
+    vm.runInContext(extractFunction('setPlaylistCreateFieldsVisible'), context);
     vm.runInContext(extractFunction('beginAddSongToPlaylist'), context);
+    return { context, elements };
+}
+
+test('adding a song hides the create form when playlists already exist', () => {
+    const { context, elements } = createAddSongContext({ Worship: ['song-1'] });
     vm.runInContext('beginAddSongToPlaylist("song-2")', context);
 
-    assert.deepEqual(visitedTabs, ['playlists']);
+    assert.equal(elements.playlistCreateFields.hidden, true);
+    assert.equal(elements.showPlaylistCreateFieldsBtn.hidden, false);
+    assert.match(elements.existingPlaylistsList.innerHTML, /Worship/);
+
+    vm.runInContext('setPlaylistCreateFieldsVisible(true)', context);
+    assert.equal(elements.playlistCreateFields.hidden, false);
+    assert.equal(elements.showPlaylistCreateFieldsBtn.hidden, true);
+});
+
+test('adding a song shows the create form when no playlists exist', () => {
+    const { context, elements } = createAddSongContext({ Favorite: [] });
+    vm.runInContext('beginAddSongToPlaylist("song-2")', context);
+
+    assert.equal(elements.playlistCreateFields.hidden, false);
+    assert.equal(elements.showPlaylistCreateFieldsBtn.hidden, true);
+    assert.match(elements.existingPlaylistsList.innerHTML, /មិនទាន់មាន Playlist/);
     assert.equal(context.pendingPlaylistSongId, 'song-2');
-    assert.doesNotMatch(htmlSource, /existingPlaylistChooserSection/);
 });
 
 test('selecting a Playlist adds the pending song, while normal card clicks browse it', () => {
     let browseTarget = null;
     let syncCount = 0;
     const toasts = [];
+    const target = { value: 'song-2' };
     const context = vm.createContext({
+        document: {
+            getElementById(id) {
+                return id === 'playlistTargetSongId' ? target : null;
+            }
+        },
         pendingPlaylistSongId: 'song-2',
         playlists: { Worship: ['song-1'] },
+        closeModal() {},
         filterByPlaylist(name) {
             browseTarget = name;
         },
@@ -190,6 +231,8 @@ test('playlist creation and the Editor setlist chooser stay separate', () => {
         newPlaylistName: { value: 'old-name' },
         playlistModalTitle: { textContent: '' },
         playlistCreateFields: { hidden: true },
+        showPlaylistCreateFieldsBtn: { hidden: false },
+        existingPlaylistsContainer: { style: { display: 'none' } },
         adminSetlistContainer: { style: { display: 'block' } },
         existingSetlistsList: { innerHTML: '' },
         playlistModal: { classList: { add() {} } }
@@ -210,8 +253,10 @@ test('playlist creation and the Editor setlist chooser stay separate', () => {
         openModal() {},
     });
 
+    vm.runInContext(extractFunction('setPlaylistCreateFieldsVisible'), context);
     vm.runInContext(extractFunction('openCreatePlaylistModal'), context);
     vm.runInContext(extractFunction('getSortedSetlistNames'), context);
+    vm.runInContext(extractFunction('renderSetlistButtonsInModal'), context);
     vm.runInContext(extractFunction('openSetlistChooserModal'), context);
 
     vm.runInContext('openCreatePlaylistModal()', context);

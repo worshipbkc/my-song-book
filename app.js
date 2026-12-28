@@ -1863,11 +1863,17 @@ function closeModal(modalId) {
     if (modalId === 'playlistModal') pendingPlaylistSongId = null;
 }
 
+function setPlaylistCreateFieldsVisible(visible) {
+    document.getElementById('playlistCreateFields').hidden = !visible;
+    const createButton = document.getElementById('showPlaylistCreateFieldsBtn');
+    if (createButton) createButton.hidden = visible;
+}
+
 function openCreatePlaylistModal() {
     document.getElementById('playlistTargetSongId').value = pendingPlaylistSongId || '';
     document.getElementById('newPlaylistName').value = '';
     document.getElementById('playlistModalTitle').textContent = '📂 បង្កើត Playlist ថ្មី';
-    document.getElementById('playlistCreateFields').hidden = false;
+    setPlaylistCreateFieldsVisible(true);
     document.getElementById('existingPlaylistsContainer').style.display = 'none';
     document.getElementById('adminSetlistContainer').style.display = 'none';
     openModal('playlistModal');
@@ -1918,9 +1924,9 @@ function beginAddSongToPlaylist(songId) {
     document.getElementById('playlistModalTitle').textContent = isEditor
         ? '➕ ដាក់ចូល Playlist / Setlist'
         : '➕ ដាក់ចូល Playlist';
-    document.getElementById('playlistCreateFields').hidden = false;
 
     const customKeys = Object.keys(playlists).filter(k => k !== 'Favorite');
+    setPlaylistCreateFieldsVisible(customKeys.length === 0);
     const playlistsContainer = document.getElementById('existingPlaylistsContainer');
     const playlistsListEl = document.getElementById('existingPlaylistsList');
 
@@ -1961,7 +1967,7 @@ function openSetlistChooserModal(songId) {
 
     pendingPlaylistSongId = null;
     document.getElementById('playlistTargetSongId').value = songId;
-    document.getElementById('playlistCreateFields').hidden = true;
+    setPlaylistCreateFieldsVisible(false);
     document.getElementById('existingPlaylistsContainer').style.display = 'none';
     document.getElementById('playlistModalTitle').textContent = '📅 ដាក់បទទៅ Setlist';
 

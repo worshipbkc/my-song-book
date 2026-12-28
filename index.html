@@ -27,7 +27,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=20261228a">
+    <link rel="stylesheet" href="style.css?v=20261228c">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
@@ -762,7 +762,12 @@
 <div class="modal" id="playlistModal">
     <div class="modal-content" aria-labelledby="playlistModalTitle">
         <div class="modal-drag-handle"></div>
-        <h3 id="playlistModalTitle" style="font-size: 1.1rem; margin-bottom: 10px;">📂 បង្កើត Playlist ថ្មី</h3>
+        <div class="playlist-modal-heading">
+            <h3 id="playlistModalTitle">📂 បង្កើត Playlist ថ្មី</h3>
+            <button id="showPlaylistCreateFieldsBtn" class="playlist-modal-create-button" type="button" onclick="setPlaylistCreateFieldsVisible(true)" aria-label="បង្កើត Playlist ថ្មី" title="បង្កើត Playlist ថ្មី" hidden>
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            </button>
+        </div>
         <input type="hidden" id="playlistTargetSongId">
 
         <div id="playlistCreateFields">
