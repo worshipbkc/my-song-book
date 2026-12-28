@@ -1064,7 +1064,7 @@ function sendAdminMessage() {
         sender: currentUser.displayName || 'Admin'
     }).then(() => {
         document.getElementById('adminMsgInput').value = '';
-        showToast('បានផ្ញើសារជូនដំណឹងរួចរាល់', 'success');
+        showToast('បានផ្ញើសារជូនដំណឹងរួចរាល់', 'success', 'create');
     }).catch((err) => {
         showToast('មិនអាចផ្ញើសារបានទេ៖ ' + err.message, 'error');
     });
@@ -1196,7 +1196,7 @@ function sendAdminMessage() {
         sender: currentUser ? currentUser.displayName : 'Admin'
     }).then(() => {
         document.getElementById('adminMsgInput').value = '';
-        showToast('បានផ្ញើសារជូនដំណឹងរួចរាល់', 'success');
+        showToast('បានផ្ញើសារជូនដំណឹងរួចរាល់', 'success', 'create');
     }).catch((err) => {
         showToast('មិនអាចផ្ញើសារបានទេ៖ ' + err.message, 'error');
     });
@@ -1423,7 +1423,11 @@ function sendModernAdminMessage() {
 
     saveRequest.then(() => {
         cancelModernMessageEdit();
-        showToast(wasEditing ? 'បានកែសារជូនដំណឹងរួចរាល់' : 'បានផ្ញើសារជូនដំណឹងរួចរាល់', 'success');
+        showToast(
+            wasEditing ? 'បានកែសារជូនដំណឹងរួចរាល់' : 'បានផ្ញើសារជូនដំណឹងរួចរាល់',
+            'success',
+            wasEditing ? 'success' : 'create'
+        );
     }).catch((err) => {
         console.error('Unable to save notification message:', err);
         showToast('មិនអាចរក្សាទុកសារបានទេ៖ ' + err.message, 'error');
@@ -1556,7 +1560,7 @@ function deleteModernAdminMessage(messageId) {
             db.collection('messages').doc(messageId).delete()
                 .then(() => {
                     if (editingModernMessageId === messageId) cancelModernMessageEdit();
-                    showToast('បានលុបព័ត៌មានរួចរាល់', 'success');
+                    showToast('បានលុបព័ត៌មានរួចរាល់', 'success', 'delete');
                 })
                 .catch((err) => {
                     console.error('Unable to delete notification message:', err);

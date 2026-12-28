@@ -27,7 +27,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=20261228f">
+    <link rel="stylesheet" href="style.css?v=20261228h">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
@@ -292,6 +292,10 @@
 
             <div class="settings-section-title">ការចាក់សំឡេង (Playback)</div>
             <div class="settings-card">
+                <button class="settings-item" type="button" onclick="openUiSoundsSettingsModal()">
+                    <div class="settings-item-left"><i class="fa-solid fa-volume-high"></i> ការកំណត់សម្លេង UI</div>
+                    <div class="theme-settings-summary"><span id="uiSoundsSettingsSummary">សម្លេង 60% · រំញ័រ បើក</span><i class="fa-solid fa-chevron-right"></i></div>
+                </button>
                 <div class="settings-item">
                     <div class="settings-item-left"><i class="fa-solid fa-display"></i> រក្សាអេក្រង់បើកពេលចាក់</div>
                     <div class="toggle-switch" id="settingWakeToggle" role="switch" aria-label="រក្សាអេក្រង់បើក" aria-checked="true" tabindex="0" onclick="toggleKeepScreenAwakeSetting(this)" onkeydown="handleSettingsToggleKey(event, 'wake')"></div>
@@ -761,6 +765,63 @@
     </div>
 </div>
 
+<div class="modal" id="uiSoundsSettingsModal">
+    <div class="modal-content theme-settings-modal">
+        <div class="modal-drag-handle"></div>
+        <h3 class="theme-settings-title" id="uiSoundsSettingsTitle"><i class="fa-solid fa-volume-high"></i> ការកំណត់សម្លេង UI</h3>
+        <p class="theme-settings-description">កែសម្រួលសម្លេង និងរំញ័រ។ សម្លេងបង្កើត លុប និងសកម្មភាពផ្សេងៗមានសញ្ញាផ្សេងគ្នា ហើយមិនមានភ្លេងផ្ទៃក្រោយទេ។</p>
+
+        <section class="feedback-settings-section" aria-labelledby="uiSoundSectionTitle">
+            <h4 class="feedback-settings-section-title" id="uiSoundSectionTitle"><i class="fa-solid fa-volume-high"></i> សម្លេង</h4>
+            <div class="settings-item sound-settings-toggle">
+                <div class="settings-item-left"><i class="fa-solid fa-volume-high"></i> បើកសម្លេងជូនដំណឹង</div>
+                <div class="toggle-switch" id="settingUiSoundsToggle" role="switch" aria-label="បើកសម្លេង UI" aria-checked="true" tabindex="0" onclick="toggleUiSoundsSetting(this)" onkeydown="handleSettingsToggleKey(event, 'sounds')"></div>
+            </div>
+            <div class="theme-settings-block">
+                <label for="uiSoundVolume"><i class="fa-solid fa-volume-low"></i> កម្រិតសម្លេង</label>
+                <div class="sound-volume-control">
+                    <input id="uiSoundVolume" type="range" min="0" max="100" step="5" value="60" aria-label="កម្រិតសម្លេង UI" oninput="setUiSoundVolume(this.value)">
+                    <span id="uiSoundVolumeValue">60%</span>
+                </div>
+            </div>
+            <div class="theme-settings-block">
+                <label for="uiSoundStyleSelect"><i class="fa-solid fa-wave-square"></i> ស្ទីលសម្លេង</label>
+                <select class="language-select" id="uiSoundStyleSelect" aria-label="ស្ទីលសម្លេង UI" onchange="setUiSoundStyle(this.value)">
+                    <option value="standard">ស្តង់ដារ</option>
+                    <option value="soft">ទន់</option>
+                    <option value="bright">ភ្លឺ / ឌីជីថល</option>
+                </select>
+            </div>
+            <div class="sound-preview-row">
+                <span>សាកស្តាប់</span>
+                <button type="button" class="sound-preview-button" onclick="previewUiSound()"><i class="fa-solid fa-play"></i> សាកសម្លេង</button>
+            </div>
+        </section>
+
+        <section class="feedback-settings-section" aria-labelledby="uiVibrationSectionTitle">
+            <h4 class="feedback-settings-section-title" id="uiVibrationSectionTitle"><i class="fa-solid fa-mobile-screen-button"></i> រំញ័រ</h4>
+            <div class="settings-item sound-settings-toggle">
+                <div class="settings-item-left"><i class="fa-solid fa-mobile-screen-button"></i> បើកការរំញ័រ</div>
+                <div class="toggle-switch" id="settingUiVibrationToggle" role="switch" aria-label="បើកការរំញ័រ" aria-checked="true" tabindex="0" onclick="toggleUiVibrationSetting(this)" onkeydown="handleSettingsToggleKey(event, 'vibration')"></div>
+            </div>
+            <div class="theme-settings-block">
+                <label for="uiVibrationStyleSelect"><i class="fa-solid fa-wave-square"></i> លំនាំរំញ័រ</label>
+                <select class="language-select" id="uiVibrationStyleSelect" aria-label="លំនាំរំញ័រ" onchange="setUiVibrationStyle(this.value)">
+                    <option value="light">ស្រាល</option>
+                    <option value="standard">ស្តង់ដារ</option>
+                </select>
+            </div>
+            <div class="sound-preview-row">
+                <span>សាករំញ័រ</span>
+                <button type="button" class="sound-preview-button" onclick="previewUiVibration()"><i class="fa-solid fa-hand"></i> សាករំញ័រ</button>
+            </div>
+            <p class="feedback-settings-note">ការរំញ័រអាស្រ័យលើការគាំទ្ររបស់ទូរស័ព្ទ និងកម្មវិធីរុករក។</p>
+        </section>
+
+        <button type="button" class="theme-settings-close" onclick="closeModal('uiSoundsSettingsModal')">រួចរាល់</button>
+    </div>
+</div>
+
 <!-- Modal សម្រាប់ Playlist -->
 <div class="modal" id="playlistModal">
     <div class="modal-content" aria-labelledby="playlistModalTitle">
@@ -925,14 +986,14 @@
     </div>
 </div>
 <script src="language.js"></script>
-<script src="ui-features.js?v=20261221l"></script>
+<script src="ui-features.js?v=20261228a"></script>
 <script src="player.js?v=20261221a"></script>
 <script src="tuner.js"></script>
-<script src="admin.js?v=20261221a"></script>
+<script src="admin.js?v=20261228a"></script>
 <script src="app-storage.js?v=20261219a"></script>
-<script src="app-settings.js?v=20261219a"></script>
+<script src="app-settings.js?v=20261228e"></script>
 <script src="app-search.js?v=20261219d"></script>
-<script src="app.js?v=20261228h"></script>
+<script src="app.js?v=20261228m"></script>
 
 <div class="app-view" id="viewTuner">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-top: 5px;">

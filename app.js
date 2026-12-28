@@ -168,11 +168,127 @@ function checkAndShowIosInstallGuide() {
     }
 }
 
-function vibratePhone(ms = 50) {
-    if (navigator.vibrate) { navigator.vibrate(ms); }
+function vibratePhone(pattern = 50) {
+    if (localStorage.getItem('ui_vibration_enabled') === 'false') return;
+    if (navigator.vibrate) navigator.vibrate(pattern);
 }
 
-function showToast(message, type = 'info') {
+function vibrateUiFeedback(type) {
+    const patterns = {
+        light: {
+            create: [15],
+            delete: [15, 25, 15],
+            success: [20],
+            error: [45, 25, 45]
+        },
+        standard: {
+            create: [25],
+            delete: [20, 35, 20],
+            success: [35],
+            error: [80, 35, 80]
+        }
+    };
+    const pattern = patterns[getUiVibrationStyle()][type];
+    if (pattern) vibratePhone(pattern);
+}
+
+function getUiVibrationStyle() {
+    const style = localStorage.getItem('ui_vibration_style');
+    return ['light', 'standard'].includes(style) ? style : 'light';
+}
+
+let uiSoundAudioContext = null;
+
+function getUiSoundVolume() {
+    const savedVolume = localStorage.getItem('ui_sounds_volume');
+    if (savedVolume === null) return 60;
+    const parsedVolume = Number(savedVolume);
+    return Number.isFinite(parsedVolume)
+        ? Math.round(Math.max(0, Math.min(100, parsedVolume)))
+        : 60;
+}
+
+function getUiSoundStyle() {
+    const style = localStorage.getItem('ui_sounds_style');
+    return ['standard', 'soft', 'bright'].includes(style) ? style : 'standard';
+}
+
+function getUiSoundAudioContext() {
+    if (localStorage.getItem('ui_sounds_enabled') === 'false') return null;
+
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return null;
+
+    try {
+        if (!uiSoundAudioContext) uiSoundAudioContext = new AudioContext();
+        if (uiSoundAudioContext.state === 'suspended') {
+            uiSoundAudioContext.resume().catch(error => {
+                console.warn('Unable to resume UI sound audio:', error);
+            });
+        }
+        return uiSoundAudioContext;
+    } catch (error) {
+        console.warn('Unable to initialize UI sound audio:', error);
+        return null;
+    }
+}
+
+function playUiSound(type) {
+    const cues = {
+        create: [{ frequency: 880, delay: 0, duration: 0.11 }],
+        delete: [
+            { frequency: 523, delay: 0, duration: 0.1 },
+            { frequency: 349, delay: 0.1, duration: 0.12 }
+        ],
+        success: [
+            { frequency: 587, delay: 0, duration: 0.11 },
+            { frequency: 784, delay: 0.1, duration: 0.16 }
+        ],
+        error: [
+            { frequency: 247, delay: 0, duration: 0.11 },
+            { frequency: 196, delay: 0.1, duration: 0.13 }
+        ]
+    };
+    const cue = cues[type];
+    if (!cue) return;
+
+    const profiles = {
+        standard: { waveform: 'sine', frequencyScale: 1, durationScale: 1, gain: 0.2 },
+        soft: { waveform: 'sine', frequencyScale: 0.82, durationScale: 1.25, gain: 0.14 },
+        bright: { waveform: 'triangle', frequencyScale: 1.12, durationScale: 0.82, gain: 0.17 }
+    };
+    const profile = profiles[getUiSoundStyle()];
+    const volume = getUiSoundVolume();
+    if (volume === 0) return;
+
+    const audioContext = getUiSoundAudioContext();
+    if (!audioContext) return;
+
+    try {
+        cue.forEach(({ frequency, delay, duration }) => {
+            const startTime = audioContext.currentTime + delay;
+            const oscillator = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            const noteDuration = duration * profile.durationScale;
+            oscillator.type = profile.waveform;
+            oscillator.frequency.setValueAtTime(frequency * profile.frequencyScale, startTime);
+            gain.gain.setValueAtTime(0.0001, startTime);
+            gain.gain.exponentialRampToValueAtTime(profile.gain * volume / 100, startTime + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + noteDuration);
+            oscillator.connect(gain);
+            gain.connect(audioContext.destination);
+            oscillator.start(startTime);
+            oscillator.stop(startTime + noteDuration + 0.01);
+        });
+    } catch (error) {
+        console.warn('Unable to play UI sound:', error);
+    }
+}
+
+document.addEventListener('pointerdown', getUiSoundAudioContext, { once: true, passive: true });
+document.addEventListener('keydown', getUiSoundAudioContext, { once: true });
+
+function showToast(message, type = 'info', soundType = null) {
     const container = document.getElementById('toastContainer');
     if (!container) return;
     const toast = document.createElement('div');
@@ -188,8 +304,9 @@ function showToast(message, type = 'info') {
     container.appendChild(toast);
     
     setTimeout(() => toast.classList.add('show'), 10);
-    if (type === 'success') vibratePhone(35);
-    if (type === 'error') vibratePhone(80);
+    const feedbackSound = soundType || (type === 'success' || type === 'error' ? type : null);
+    if (feedbackSound) playUiSound(feedbackSound);
+    if (feedbackSound) vibrateUiFeedback(feedbackSound);
     setTimeout(() => {
         toast.classList.remove('show');
         setTimeout(() => toast.remove(), 300);
@@ -1563,7 +1680,7 @@ async function clearOfflineData() {
         
         vibratePhone(50);
         updateOfflineStorageSummary();
-        showToast('ជម្រះទិន្នន័យរួចរាល់', 'success');
+        showToast('ជម្រះទិន្នន័យរួចរាល់', 'success', 'delete');
         setTimeout(() => window.location.reload(), 1000);
     }
 
@@ -2007,7 +2124,7 @@ async function addSongToSetlist(weekName) {
     try {
         await db.collection("public_settings").doc("setlists").set(updatedSetlists, { merge: true });
         globalSetlists = updatedSetlists;
-        showToast(`បានបញ្ចូលទៅ ${weekName} ជោគជ័យ`, 'success');
+        showToast(`បានបញ្ចូលទៅ ${weekName} ជោគជ័យ`, 'success', 'create');
     } catch (error) {
         console.error('Unable to add song to setlist:', error);
         showToast(`មិនអាចបញ្ចូលបានទេ៖ ${error.message}`, 'error');
@@ -2034,7 +2151,7 @@ function addSongToPlaylist(playlistName) {
             return;
         }
         syncPlaylistsToCloud();
-        showToast('បានបញ្ចូលទៅ Playlist ជោគជ័យ', 'success');
+        showToast('បានបញ្ចូលទៅ Playlist ជោគជ័យ', 'success', 'create');
     }
     pendingPlaylistSongId = null;
     document.getElementById('playlistTargetSongId').value = '';
@@ -2070,7 +2187,7 @@ function saveNewPlaylist() {
     document.getElementById('playlistTargetSongId').value = '';
     closeModal('playlistModal');
     renderPlaylistsView();
-    showToast('បង្កើត Playlist ថ្មីជោគជ័យ', 'success');
+    showToast('បង្កើត Playlist ថ្មីជោគជ័យ', 'success', 'create');
 }
 
 function deletePlaylist(event, pName) { 
@@ -2083,7 +2200,7 @@ function deletePlaylist(event, pName) {
             writeStoredJson('user_playlists', playlists);
             syncPlaylistsToCloud();
             renderPlaylistsView(); 
-            showToast('លុប Playlist រួចរាល់', 'info'); 
+            showToast('លុប Playlist រួចរាល់', 'success', 'delete'); 
         }
     );
 }
@@ -2407,7 +2524,7 @@ async function removeSongFromSetlist(songId, event) {
                 try {
                     await db.collection("public_settings").doc("setlists").set(updatedSetlists, { merge: true });
                     globalSetlists = updatedSetlists;
-                    showToast('បានដកចេញពី Setlist រួចរាល់', 'success');
+                    showToast('បានដកចេញពី Setlist រួចរាល់', 'success', 'delete');
                     renderSongs();
                 } catch (error) {
                     console.error('Unable to remove song from setlist:', error);
@@ -2538,7 +2655,7 @@ function removeSongFromPlaylist(songId, event) {
                 writeStoredJson('user_playlists', playlists);
                 syncPlaylistsToCloud(); 
                 renderSongs(); 
-                showToast('បានដកចេញពី Playlist រួចរាល់', 'info');
+                showToast('បានដកចេញពី Playlist រួចរាល់', 'success', 'delete');
             }
         }
     }

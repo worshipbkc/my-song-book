@@ -18,10 +18,32 @@ function applySettingsToggles() {
 
     const themeToggle = document.getElementById('settingThemeToggle');
     const wakeToggle = document.getElementById('settingWakeToggle');
+    const uiSoundsToggle = document.getElementById('settingUiSoundsToggle');
+    const uiVibrationToggle = document.getElementById('settingUiVibrationToggle');
+    const uiVibrationStyleSelect = document.getElementById('uiVibrationStyleSelect');
+    const uiSoundVolume = document.getElementById('uiSoundVolume');
+    const uiSoundStyleSelect = document.getElementById('uiSoundStyleSelect');
     const playbackSpeedSelect = document.getElementById('settingPlaybackSpeed');
     const keepScreenAwake = localStorage.getItem('keep_screen_awake') !== 'false';
+    const uiSoundsEnabled = localStorage.getItem('ui_sounds_enabled') !== 'false';
+    const uiVibrationEnabled = localStorage.getItem('ui_vibration_enabled') !== 'false';
+    const uiSoundsVolume = getUiSoundVolume();
     const savedPlaybackSpeed = Number(localStorage.getItem('player_playback_speed')) || 1;
     if (themeToggle) themeToggle.classList.toggle('active', themePreference === 'dark');
+    if (uiSoundsToggle) {
+        uiSoundsToggle.classList.toggle('active', uiSoundsEnabled);
+        uiSoundsToggle.setAttribute('aria-checked', uiSoundsEnabled ? 'true' : 'false');
+    }
+    if (uiVibrationToggle) {
+        uiVibrationToggle.classList.toggle('active', uiVibrationEnabled);
+        uiVibrationToggle.setAttribute('aria-checked', uiVibrationEnabled ? 'true' : 'false');
+    }
+    if (uiVibrationStyleSelect) uiVibrationStyleSelect.value = getUiVibrationStyle();
+    if (uiSoundVolume) uiSoundVolume.value = String(uiSoundsVolume);
+    if (uiSoundStyleSelect) uiSoundStyleSelect.value = getUiSoundStyle();
+    const uiSoundVolumeValue = document.getElementById('uiSoundVolumeValue');
+    if (uiSoundVolumeValue) uiSoundVolumeValue.textContent = `${uiSoundsVolume}%`;
+    updateUiSoundSettingsSummary();
     if (wakeToggle) {
         wakeToggle.classList.toggle('active', keepScreenAwake);
         wakeToggle.setAttribute('aria-checked', keepScreenAwake ? 'true' : 'false');
@@ -58,6 +80,68 @@ function toggleKeepScreenAwakeSetting(el) {
     }
 }
 
+function toggleUiSoundsSetting(el) {
+    const enabled = localStorage.getItem('ui_sounds_enabled') === 'false';
+    localStorage.setItem('ui_sounds_enabled', enabled ? 'true' : 'false');
+    if (el) {
+        el.classList.toggle('active', enabled);
+        el.setAttribute('aria-checked', enabled ? 'true' : 'false');
+    }
+    updateUiSoundSettingsSummary();
+    if (enabled && typeof playUiSound === 'function') playUiSound('success');
+}
+
+function toggleUiVibrationSetting(el) {
+    const enabled = localStorage.getItem('ui_vibration_enabled') === 'false';
+    localStorage.setItem('ui_vibration_enabled', enabled ? 'true' : 'false');
+    if (el) {
+        el.classList.toggle('active', enabled);
+        el.setAttribute('aria-checked', enabled ? 'true' : 'false');
+    }
+    updateUiSoundSettingsSummary();
+    if (enabled && typeof vibratePhone === 'function') vibratePhone(25);
+}
+
+function previewUiVibration() {
+    if (typeof vibrateUiFeedback === 'function') vibrateUiFeedback('success');
+}
+
+function previewUiSound() {
+    if (typeof playUiSound === 'function') playUiSound('success');
+}
+
+function setUiVibrationStyle(style) {
+    if (!['light', 'standard'].includes(style)) return;
+    localStorage.setItem('ui_vibration_style', style);
+}
+
+function updateUiSoundSettingsSummary() {
+    const summary = document.getElementById('uiSoundsSettingsSummary');
+    if (!summary) return;
+    const soundStatus = localStorage.getItem('ui_sounds_enabled') !== 'false'
+        ? `សម្លេង ${getUiSoundVolume()}%`
+        : 'សម្លេង បិទ';
+    const vibrationStatus = localStorage.getItem('ui_vibration_enabled') !== 'false'
+        ? 'រំញ័រ បើក'
+        : 'រំញ័រ បិទ';
+    summary.textContent = `${soundStatus} · ${vibrationStatus}`;
+}
+
+function setUiSoundVolume(value) {
+    const parsedVolume = Number(value);
+    if (!Number.isFinite(parsedVolume)) return;
+    const volume = Math.round(Math.max(0, Math.min(100, parsedVolume)));
+    localStorage.setItem('ui_sounds_volume', String(volume));
+    const volumeValue = document.getElementById('uiSoundVolumeValue');
+    if (volumeValue) volumeValue.textContent = `${volume}%`;
+    updateUiSoundSettingsSummary();
+}
+
+function setUiSoundStyle(style) {
+    if (!['standard', 'soft', 'bright'].includes(style)) return;
+    localStorage.setItem('ui_sounds_style', style);
+}
+
 function setSettingPlaybackSpeed(speed) {
     if (typeof setPlaybackSpeed === 'function') setPlaybackSpeed(Number(speed));
     const select = document.getElementById('settingPlaybackSpeed');
@@ -68,11 +152,18 @@ function handleSettingsToggleKey(event, setting) {
     if (!['Enter', ' '].includes(event.key)) return;
     event.preventDefault();
     if (setting === 'wake') toggleKeepScreenAwakeSetting(event.currentTarget);
+    if (setting === 'sounds') toggleUiSoundsSetting(event.currentTarget);
+    if (setting === 'vibration') toggleUiVibrationSetting(event.currentTarget);
 }
 
 function openThemeSettingsModal() {
     applySettingsToggles();
     openModal('themeSettingsModal');
+}
+
+function openUiSoundsSettingsModal() {
+    applySettingsToggles();
+    openModal('uiSoundsSettingsModal');
 }
 
 function getThemePreference() {
