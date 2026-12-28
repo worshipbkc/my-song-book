@@ -27,7 +27,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=20261228o">
+    <link rel="stylesheet" href="style.css?v=20261228p">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
@@ -249,12 +249,33 @@
                         </button>
                         <h2>បណ្ដុំបទចម្រៀង</h2>
                     </div>
-                    <button id="createPlaylistButton" class="playlist-create-button" type="button" onclick="openCreatePlaylistModal()" aria-label="បង្កើត Playlist ថ្មី" title="បង្កើត Playlist ថ្មី" hidden>
-                        <i class="fa-solid fa-plus" aria-hidden="true"></i>
-                    </button>
+                    <div class="playlist-view-actions">
+                        <button class="playlist-live-button" type="button" onclick="switchTab('livePlaylists')" aria-label="បើក Live Playlist" title="បើក Live Playlist">
+                            <i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i>
+                            <span>Live</span>
+                        </button>
+                        <button id="createPlaylistButton" class="playlist-create-button" type="button" onclick="openCreatePlaylistModal()" aria-label="បង្កើត Playlist ថ្មី" title="បង្កើត Playlist ថ្មី" hidden>
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="section-grid" id="playlistsGrid"></div>
+            </div>
+
+            <div class="app-view" id="viewLivePlaylists">
+                <div class="playlist-view-header live-playlists-header">
+                    <div class="playlist-view-heading">
+                        <button class="playlist-back-button" type="button" onclick="switchTab('playlists')" aria-label="ត្រឡប់ទៅ Playlist">
+                            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                        </button>
+                        <h2 id="livePlaylistPageTitle">Live Playlist</h2>
+                    </div>
+                    <button id="createLivePlaylistButton" class="playlist-create-button" type="button" data-live-action="toggle-create" aria-label="បង្កើត Live Playlist" title="បង្កើត Live Playlist" hidden>
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div class="live-playlists-content" id="livePlaylistsContent" role="region" aria-label="Live Playlist"></div>
             </div>
 
             <div class="app-view" id="viewSettings">
@@ -845,6 +866,9 @@
                 <input type="text" id="newPlaylistName" placeholder="ឧទាហរណ៍៖ ថ្វាយបង្គំថ្ងៃអាទិត្យ">
             </div>
             <button type="button" onclick="saveNewPlaylist()" style="width: 100%; padding: 12px; border-radius: 8px; border: none; font-weight: 600; background: var(--primary); color: white; font-size:0.9rem; margin-bottom: 12px;">+ បង្កើត Playlist</button>
+            <button type="button" class="live-playlist-modal-link" onclick="closeModal('playlistModal'); switchTab('livePlaylists')">
+                <i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i> ឬបើក Live Playlist
+            </button>
         </div>
 
         <div id="existingPlaylistsContainer" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border);">
@@ -990,7 +1014,7 @@
         </div>
     </div>
 </div>
-<script src="language.js?v=20261228b"></script>
+<script src="language.js?v=20261228c"></script>
 <script src="ui-features.js?v=20261228a"></script>
 <script src="player.js?v=20261221a"></script>
 <script src="tuner.js"></script>
@@ -998,7 +1022,8 @@
 <script src="app-storage.js?v=20261219a"></script>
 <script src="app-settings.js?v=20261228f"></script>
 <script src="app-search.js?v=20261219d"></script>
-<script src="app.js?v=20261228p"></script>
+<script src="app.js?v=20261228q"></script>
+<script src="live-playlists.js?v=20261228b"></script>
 
 <div class="app-view" id="viewTuner">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-top: 5px;">

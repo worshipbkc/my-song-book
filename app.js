@@ -697,6 +697,9 @@ function listenToSongsChanges() {
 }
 
 function switchTab(tabName, returnTab = tabName) {
+    if (tabName !== 'livePlaylists' && typeof closeLivePlaylistsView === 'function') {
+        closeLivePlaylistsView();
+    }
     if (tabName !== 'playlists') pendingPlaylistSongId = null;
 
     if (tabName === 'songs') {
@@ -755,6 +758,10 @@ function switchTab(tabName, returnTab = tabName) {
         playlistCreationPromptPending = true;
         renderPlaylistsView();
         maybeOpenEmptyPlaylistCreateModal();
+    } else if (tabName === 'livePlaylists') {
+        if (mainHeader) mainHeader.style.display = 'none';
+        document.getElementById('viewLivePlaylists').classList.add('active');
+        renderLivePlaylistsView();
     } else if (tabName === 'settings') {
         if (mainHeader) mainHeader.style.display = 'none';
         document.getElementById('viewSettings').classList.add('active');
@@ -1139,6 +1146,7 @@ function updateUIRoles() {
     
     if (document.getElementById('viewSettings').classList.contains('active')) renderSettingsView();
     renderSongsListOnly();
+    if (typeof updateLivePlaylistRoleUI === 'function') updateLivePlaylistRoleUI();
     
     const viewHome = document.getElementById('viewHome');
     if (viewHome && viewHome.classList.contains('active')) {
