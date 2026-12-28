@@ -3417,6 +3417,28 @@ body.dark-mode ::-webkit-scrollbar-thumb:hover {
         top: env(safe-area-inset-top) !important;
     }
 
+    .home-sticky-wrapper {
+        margin-top: -6px;
+        padding: 6px 0 2px;
+    }
+
+    .home-topbar-modern {
+        padding: 4px 10px 2px;
+    }
+
+    .home-sticky-wrapper .home-search-bar-modern {
+        margin: 5px 10px 2px;
+    }
+
+    .sticky-action-bar {
+        padding: 6px 12px;
+    }
+
+    .albums-header {
+        margin-bottom: 12px;
+        padding: 6px 10px;
+    }
+
     .theme-settings-modal {
         max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
         padding: 28px 22px calc(24px + env(safe-area-inset-bottom)) !important;
