@@ -7,6 +7,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'ui-features.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 const indexSource = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const styleSource = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
 const context = vm.createContext({
     document: { addEventListener() {} },
     window: {},
@@ -314,6 +315,25 @@ test('opening the song mention picker does not focus and zoom the search field',
     assert.equal(results.hidden, true);
     assert.equal(results.innerHTML, '');
     assert.equal(focusCalls, 0);
+});
+
+test('mobile browser zoom is blocked while fullscreen image pinch zoom remains available', () => {
+    assert.match(indexSource, /maximum-scale=1, user-scalable=no/);
+    assert.match(styleSource, /html,\s*body\s*\{\s*touch-action:\s*pan-x pan-y;\s*\}/);
+    assert.match(styleSource, /input:not\(\[type="button"\]\)[\s\S]*?textarea\s*\{\s*font-size: 16px !important;/);
+    assert.match(styleSource, /\.fullscreen-img-container\s*\{[^}]*touch-action:\s*none/s);
+
+    const pinchHandlerStart = appSource.indexOf('function initPinchToZoom()');
+    const pinchHandlerEnd = appSource.indexOf('function scheduleSplashHide()', pinchHandlerStart);
+    const pinchHandler = appSource.slice(pinchHandlerStart, pinchHandlerEnd);
+    assert.match(pinchHandler, /if \(e\.touches\.length === 2\)[\s\S]*?e\.preventDefault\(\)[\s\S]*?scale = Math\.min/);
+});
+
+test('search inputs use a neutral focus outline instead of the blue accent', () => {
+    assert.match(
+        styleSource,
+        /#homeSearchInput:focus-visible,\s*#homeSearchScope:focus-visible,\s*#searchInput:focus-visible\s*\{\s*outline-color:\s*var\(--border\);/
+    );
 });
 
 test('editing a notification updates its existing Firestore document', async () => {

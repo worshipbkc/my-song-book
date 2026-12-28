@@ -16,6 +16,7 @@ const toggleUiVibrationSource = settingsSource.match(/function toggleUiVibration
 const setUiSoundVolumeSource = settingsSource.match(/function setUiSoundVolume\(value\) \{[\s\S]*?\n\}/)[0];
 const setUiSoundStyleSource = settingsSource.match(/function setUiSoundStyle\(style\) \{[\s\S]*?\n\}/)[0];
 const setUiVibrationStyleSource = settingsSource.match(/function setUiVibrationStyle\(style\) \{[\s\S]*?\n\}/)[0];
+const resetUiFeedbackSettingsSource = settingsSource.match(/function resetUiFeedbackSettings\(\) \{[\s\S]*?\n\}/)[0];
 const updateUiSoundSettingsSummarySource = settingsSource.match(/function updateUiSoundSettingsSummary\(\) \{[\s\S]*?\n\}/)[0];
 
 test('UI sounds stay silent when disabled and for unrelated toast types', () => {
@@ -316,4 +317,37 @@ test('sound volume and sound/vibration styles are saved and invalid styles are i
     assert.equal(summary.textContent, 'សម្លេង 75% · រំញ័រ បើក');
     assert.equal(values.get('ui_sounds_style'), 'bright');
     assert.equal(values.get('ui_vibration_style'), 'standard');
+});
+
+test('reset restores sound and light vibration defaults and refreshes the controls', () => {
+    const values = new Map([
+        ['ui_sounds_enabled', 'false'],
+        ['ui_sounds_volume', '100'],
+        ['ui_sounds_style', 'bright'],
+        ['ui_vibration_enabled', 'false'],
+        ['ui_vibration_style', 'standard']
+    ]);
+    let settingsRefreshed = 0;
+    const toasts = [];
+    const context = vm.createContext({
+        localStorage: {
+            setItem: (key, value) => values.set(key, value)
+        },
+        applySettingsToggles() { settingsRefreshed += 1; },
+        showToast: (...args) => toasts.push(args)
+    });
+
+    vm.runInContext(resetUiFeedbackSettingsSource, context);
+    vm.runInContext('resetUiFeedbackSettings()', context);
+
+    assert.deepEqual(Object.fromEntries(values), {
+        ui_sounds_enabled: 'true',
+        ui_sounds_volume: '60',
+        ui_sounds_style: 'standard',
+        ui_vibration_enabled: 'true',
+        ui_vibration_style: 'light'
+    });
+    assert.equal(settingsRefreshed, 1);
+    assert.equal(toasts.length, 1);
+    assert.equal(toasts[0][1], 'success');
 });

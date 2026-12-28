@@ -115,6 +115,16 @@ function setUiVibrationStyle(style) {
     localStorage.setItem('ui_vibration_style', style);
 }
 
+function resetUiFeedbackSettings() {
+    localStorage.setItem('ui_sounds_enabled', 'true');
+    localStorage.setItem('ui_sounds_volume', '60');
+    localStorage.setItem('ui_sounds_style', 'standard');
+    localStorage.setItem('ui_vibration_enabled', 'true');
+    localStorage.setItem('ui_vibration_style', 'light');
+    applySettingsToggles();
+    showToast('បានស្ដារការកំណត់សម្លេង និងរំញ័រទៅលំនាំដើម', 'success');
+}
+
 function updateUiSoundSettingsSummary() {
     const summary = document.getElementById('uiSoundsSettingsSummary');
     if (!summary) return;

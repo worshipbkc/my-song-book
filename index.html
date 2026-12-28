@@ -2,7 +2,7 @@
 <html lang="km">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <title>ចម្រៀងសរសើរដំកើងព្រះ</title>
 
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -27,14 +27,16 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=20261228h">
+    <link rel="stylesheet" href="style.css?v=20261228o">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
     <img src="https://lh3.googleusercontent.com/d/1E2J-kXOZCTkQJ7g739qDcgcqfUQOysTc" alt="Splash Screen">
 </div>
 <div id="newYearGreeting" class="new-year-greeting" role="status" aria-live="polite">
-    <img src="new-year-greeting-short.gif" alt="Happy New Year 2027">
+    <div class="new-year-greeting-content">
+        <img src="new-year-greeting-short.gif" alt="Happy New Year 2027">
+    </div>
 </div>
 <div class="main-content">
     <!-- Pull to Refresh Indicator -->
@@ -769,7 +771,7 @@
     <div class="modal-content theme-settings-modal">
         <div class="modal-drag-handle"></div>
         <h3 class="theme-settings-title" id="uiSoundsSettingsTitle"><i class="fa-solid fa-volume-high"></i> ការកំណត់សម្លេង UI</h3>
-        <p class="theme-settings-description">កែសម្រួលសម្លេង និងរំញ័រ។ សម្លេងបង្កើត លុប និងសកម្មភាពផ្សេងៗមានសញ្ញាផ្សេងគ្នា ហើយមិនមានភ្លេងផ្ទៃក្រោយទេ។</p>
+        <p class="theme-settings-description"></p>
 
         <section class="feedback-settings-section" aria-labelledby="uiSoundSectionTitle">
             <h4 class="feedback-settings-section-title" id="uiSoundSectionTitle"><i class="fa-solid fa-volume-high"></i> សម្លេង</h4>
@@ -818,7 +820,10 @@
             <p class="feedback-settings-note">ការរំញ័រអាស្រ័យលើការគាំទ្ររបស់ទូរស័ព្ទ និងកម្មវិធីរុករក។</p>
         </section>
 
-        <button type="button" class="theme-settings-close" onclick="closeModal('uiSoundsSettingsModal')">រួចរាល់</button>
+        <div class="feedback-settings-actions">
+            <button type="button" class="feedback-settings-reset" onclick="resetUiFeedbackSettings()"><i class="fa-solid fa-rotate-left"></i> ស្ដារលំនាំដើម</button>
+            <button type="button" class="theme-settings-close" onclick="closeModal('uiSoundsSettingsModal')">រួចរាល់</button>
+        </div>
     </div>
 </div>
 
@@ -985,15 +990,15 @@
         </div>
     </div>
 </div>
-<script src="language.js"></script>
+<script src="language.js?v=20261228b"></script>
 <script src="ui-features.js?v=20261228a"></script>
 <script src="player.js?v=20261221a"></script>
 <script src="tuner.js"></script>
 <script src="admin.js?v=20261228a"></script>
 <script src="app-storage.js?v=20261219a"></script>
-<script src="app-settings.js?v=20261228e"></script>
+<script src="app-settings.js?v=20261228f"></script>
 <script src="app-search.js?v=20261219d"></script>
-<script src="app.js?v=20261228m"></script>
+<script src="app.js?v=20261228p"></script>
 
 <div class="app-view" id="viewTuner">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-top: 5px;">

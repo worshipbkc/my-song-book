@@ -8,7 +8,6 @@ const appSource = fs.readFileSync(
     path.join(__dirname, '..', 'app.js'),
     'utf8'
 );
-
 function extractFunction(name) {
     const start = appSource.indexOf(`function ${name}(`);
     assert.notEqual(start, -1, `Could not find ${name}`);
