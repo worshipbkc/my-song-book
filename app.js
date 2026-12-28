@@ -1745,6 +1745,7 @@ function openFullScreenModal(songId) {
 }
 
 function closeFullScreenModalDirect() { 
+    if (typeof closeLivePlaylistViewer === 'function') closeLivePlaylistViewer();
     document.getElementById('fullScreenModal').classList.remove('active'); 
     document.documentElement.classList.remove('fullscreen-open');
     document.body.classList.remove('fullscreen-open');
@@ -1754,6 +1755,7 @@ function closeFullScreenModalDirect() {
 
 function slideFullScreen(direction, event) {
     if (event) event.stopPropagation();
+    if (typeof handleLivePlaylistFullscreenSlide === 'function' && handleLivePlaylistFullscreenSlide(direction)) return;
     currentFullscreenIndex += direction;
     if (currentFullscreenIndex < 0) currentFullscreenIndex = currentFilteredSongs.length - 1;
     if (currentFullscreenIndex >= currentFilteredSongs.length) currentFullscreenIndex = 0;

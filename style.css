@@ -958,6 +958,10 @@ body.dark-mode .skeleton-img, body.dark-mode .skeleton-line, body.dark-mode .ske
     overscroll-behavior: none;
 }
 .fullscreen-modal.active { display: flex; }
+.fullscreen-modal.live-shared-viewer #fullscreenMetronomeButton,
+.fullscreen-modal.live-shared-viewer-readonly .fullscreen-nav-btn {
+    display: none !important;
+}
 
 /* ស៊ុមខាងលើ (Telegram Style) */
 .fullscreen-header { 
@@ -3221,6 +3225,10 @@ body.dark-mode ::-webkit-scrollbar-thumb:hover {
     justify-content: space-between;
 }
 
+.live-room-toolbar {
+    flex-wrap: wrap;
+}
+
 .live-action-button {
     display: inline-flex;
     min-height: 38px;
@@ -3426,6 +3434,14 @@ body.dark-mode ::-webkit-scrollbar-thumb:hover {
     .live-room-card-actions {
         width: 100%;
         justify-content: flex-end;
+    }
+
+    .live-room-toolbar {
+        justify-content: flex-start;
+    }
+
+    .live-room-toolbar .live-action-button {
+        flex: 1 1 auto;
     }
 
     .live-room-song {

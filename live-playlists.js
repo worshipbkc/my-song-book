@@ -16,6 +16,10 @@ let livePlaylistCreateOpen = false;
 let livePlaylistSongSearchQuery = '';
 let livePlaylistHeartbeatWarningShown = false;
 let livePlaylistSwipeStart = null;
+let livePlaylistViewerActive = false;
+let livePlaylistOpenViewerOnJoin = false;
+let livePlaylistPreviousFilteredSongs = null;
+let livePlaylistPreviousFullscreenIndex = null;
 
 function normalizeLivePlaylistRoom(id, data) {
     if (!data || data.active !== true || typeof data.name !== 'string' || !Array.isArray(data.songIds)) {
@@ -133,6 +137,16 @@ function getLivePlaylistSourceOptions() {
 function refreshLivePlaylistSourceData() {
     const view = document.getElementById('viewLivePlaylists');
     if (!view || !view.classList.contains('active')) return;
+    if (livePlaylistOpenViewerOnJoin && livePlaylistCurrentRoom) {
+        if (openLivePlaylistFullscreen(livePlaylistCurrentRoom)) {
+            livePlaylistOpenViewerOnJoin = false;
+        }
+        return;
+    }
+    if (livePlaylistViewerActive && livePlaylistCurrentRoom) {
+        syncLivePlaylistFullscreen(livePlaylistCurrentRoom, livePlaylistCurrentRoom, true);
+        return;
+    }
     if (livePlaylistCurrentRoom) renderLivePlaylistRoom(livePlaylistCurrentRoom);
     else renderLivePlaylistList();
 }
@@ -247,6 +261,7 @@ function renderLivePlaylistList() {
             </div>
             <div class="live-room-card-actions">
                 <button class="live-action-button primary" type="button" data-live-action="join-room" data-room-id="${escapeHtml(room.id)}">ចូលរួម</button>
+                ${isLivePlaylistEditor() ? `<button class="live-action-button" type="button" data-live-action="manage-room" data-room-id="${escapeHtml(room.id)}">គ្រប់គ្រង</button>` : ''}
             </div>
         </article>`;
     }).join('');
@@ -273,9 +288,20 @@ function subscribeToLivePlaylistRoom(roomId) {
             return;
         }
 
+        const previousRoom = livePlaylistCurrentRoom;
         livePlaylistCurrentRoom = room;
         startLivePlaylistPresence(roomId);
-        renderLivePlaylistRoom(room);
+        if (livePlaylistViewerActive) {
+            syncLivePlaylistFullscreen(room, previousRoom);
+        } else if (livePlaylistOpenViewerOnJoin) {
+            if (openLivePlaylistFullscreen(room)) {
+                livePlaylistOpenViewerOnJoin = false;
+            } else if (!livePlaylistOpenViewerOnJoin && isLivePlaylistEditor()) {
+                renderLivePlaylistRoom(room);
+            }
+        } else {
+            renderLivePlaylistRoom(room);
+        }
     }, error => {
         console.error('Could not load Live Playlist room:', error);
         const content = document.getElementById('livePlaylistsContent');
@@ -287,6 +313,7 @@ function subscribeToLivePlaylistRoom(roomId) {
 }
 
 function handleLivePlaylistRoomEnded() {
+    if (livePlaylistViewerActive) closeFullScreenModalDirect();
     stopLivePlaylistHeartbeat();
     stopLivePlaylistPresenceRefresh();
     livePlaylistCurrentRoomId = null;
@@ -369,6 +396,7 @@ function renderLivePlaylistRoom(room) {
     content.innerHTML = `<section class="live-room-panel">
         <div class="live-room-toolbar">
             <button class="live-action-button" type="button" data-live-action="back-to-rooms"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> ត្រឡប់ទៅបញ្ជី Live Playlist</button>
+            ${isLivePlaylistEditor() ? '<button class="live-action-button primary" type="button" data-live-action="open-fullscreen"><i class="fa-solid fa-expand" aria-hidden="true"></i> បើក Full Screen</button>' : ''}
             ${isLivePlaylistEditor() ? '<button class="live-action-button danger" type="button" data-live-action="end-room"><i class="fa-solid fa-stop" aria-hidden="true"></i> បញ្ចប់ Live Playlist</button>' : ''}
         </div>
         <div class="live-room-panel-heading">
@@ -621,6 +649,109 @@ async function importExistingPlaylistIntoLive() {
     );
 }
 
+function openLivePlaylistFullscreen(room) {
+    if (!room || !Array.isArray(room.songIds) || room.songIds.length === 0) {
+        livePlaylistOpenViewerOnJoin = false;
+        showToast('Live Playlist មិនទាន់មានបទទេ', 'warning');
+        if (!isLivePlaylistEditor()) returnToLivePlaylistList();
+        return false;
+    }
+
+    const liveSongs = room.songIds.map(getLivePlaylistSong).filter(Boolean);
+    const currentSongIndex = liveSongs.findIndex(song => song.id === room.currentSongId);
+    if (currentSongIndex === -1) {
+        if (typeof isDataLoaded !== 'undefined' && !isDataLoaded) return false;
+        livePlaylistOpenViewerOnJoin = false;
+        showToast('មិនអាចបង្ហាញរូបភាពបទបច្ចុប្បន្នបានទេ', 'warning');
+        if (!isLivePlaylistEditor()) returnToLivePlaylistList();
+        return false;
+    }
+
+    if (livePlaylistViewerActive) {
+        syncLivePlaylistFullscreen(room, livePlaylistCurrentRoom);
+        return true;
+    }
+
+    livePlaylistPreviousFilteredSongs = currentFilteredSongs;
+    livePlaylistPreviousFullscreenIndex = currentFullscreenIndex;
+    currentFilteredSongs = liveSongs;
+    currentFullscreenIndex = currentSongIndex;
+    livePlaylistViewerActive = true;
+
+    const modal = document.getElementById('fullScreenModal');
+    if (modal) {
+        modal.classList.add('live-shared-viewer');
+        modal.classList.toggle('live-shared-viewer-readonly', !isLivePlaylistEditor());
+    }
+    openFullScreenModal(room.currentSongId);
+    return true;
+}
+
+function syncLivePlaylistFullscreen(room, previousRoom = null, forceRefresh = false) {
+    if (!livePlaylistViewerActive) return false;
+
+    const liveSongs = room.songIds.map(getLivePlaylistSong).filter(Boolean);
+    const currentSongIndex = liveSongs.findIndex(song => song.id === room.currentSongId);
+    if (currentSongIndex === -1) {
+        if (typeof isDataLoaded !== 'undefined' && !isDataLoaded) return false;
+        closeFullScreenModalDirect();
+        showToast('មិនអាចបង្ហាញរូបភាពបទបច្ចុប្បន្នបានទេ', 'warning');
+        return false;
+    }
+
+    const songChanged = !previousRoom || previousRoom.currentSongId !== room.currentSongId;
+    const queueChanged = !previousRoom ||
+        previousRoom.songIds.length !== room.songIds.length ||
+        previousRoom.songIds.some((songId, index) => songId !== room.songIds[index]);
+    currentFilteredSongs = liveSongs;
+    currentFullscreenIndex = currentSongIndex;
+    const modal = document.getElementById('fullScreenModal');
+    if (modal) {
+        modal.classList.toggle('live-shared-viewer-readonly', !isLivePlaylistEditor());
+    }
+    if (modal && modal.classList.contains('active')) {
+        if (forceRefresh || songChanged) {
+            updateFullScreenContent();
+        } else if (queueChanged) {
+            const pageCounter = document.getElementById('pageCounter');
+            if (pageCounter) pageCounter.innerText = `${currentFullscreenIndex + 1} / ${currentFilteredSongs.length}`;
+        }
+    }
+    return true;
+}
+
+function handleLivePlaylistFullscreenSlide(direction) {
+    if (!livePlaylistViewerActive) return false;
+    if (!isLivePlaylistEditor()) return true;
+    updateLivePlaylistQueue(direction > 0 ? 'next' : 'previous');
+    return true;
+}
+
+function closeLivePlaylistViewer() {
+    if (!livePlaylistViewerActive) return false;
+
+    livePlaylistViewerActive = false;
+    const modal = document.getElementById('fullScreenModal');
+    if (modal) {
+        modal.classList.remove('live-shared-viewer', 'live-shared-viewer-readonly');
+    }
+    if (livePlaylistPreviousFilteredSongs) {
+        currentFilteredSongs = livePlaylistPreviousFilteredSongs;
+    }
+    if (livePlaylistPreviousFullscreenIndex !== null) {
+        currentFullscreenIndex = livePlaylistPreviousFullscreenIndex;
+    }
+    livePlaylistPreviousFilteredSongs = null;
+    livePlaylistPreviousFullscreenIndex = null;
+
+    if (isLivePlaylistEditor() && livePlaylistCurrentRoom) {
+        renderLivePlaylistRoom(livePlaylistCurrentRoom);
+    } else {
+        returnToLivePlaylistList();
+    }
+    return true;
+}
+
 function returnToLivePlaylistList() {
     stopLivePlaylistHeartbeat();
     stopLivePlaylistPresenceRefresh();
@@ -628,6 +759,7 @@ function returnToLivePlaylistList() {
     livePlaylistRoomUnsubscribe = null;
     livePlaylistCurrentRoomId = null;
     livePlaylistCurrentRoom = null;
+    livePlaylistOpenViewerOnJoin = false;
     livePlaylistSongSearchQuery = '';
     const createButton = document.getElementById('createLivePlaylistButton');
     if (createButton) createButton.hidden = !isLivePlaylistEditor();
@@ -675,8 +807,20 @@ function handleLivePlaylistClick(event) {
     } else if (action === 'join-room') {
         livePlaylistCurrentRoomId = roomId;
         livePlaylistCurrentRoom = null;
+        livePlaylistOpenViewerOnJoin = true;
         livePlaylistSongSearchQuery = '';
         renderLivePlaylistsView();
+    } else if (action === 'manage-room') {
+        livePlaylistCurrentRoomId = roomId;
+        livePlaylistCurrentRoom = null;
+        livePlaylistOpenViewerOnJoin = false;
+        livePlaylistSongSearchQuery = '';
+        renderLivePlaylistsView();
+    } else if (action === 'open-fullscreen' && livePlaylistCurrentRoom) {
+        livePlaylistOpenViewerOnJoin = true;
+        if (openLivePlaylistFullscreen(livePlaylistCurrentRoom)) {
+            livePlaylistOpenViewerOnJoin = false;
+        }
     } else if (action === 'back-to-rooms') {
         returnToLivePlaylistList();
     } else if (action === 'add-song') {
@@ -752,12 +896,19 @@ function updateLivePlaylistRoleUI() {
     } else if (livePlaylistCurrentRoomId && livePlaylistCurrentRoom) {
         startLivePlaylistPresence(livePlaylistCurrentRoomId);
     }
+    const fullScreenModal = document.getElementById('fullScreenModal');
+    if (fullScreenModal && livePlaylistViewerActive) {
+        fullScreenModal.classList.toggle('live-shared-viewer-readonly', !isLivePlaylistEditor());
+    }
 
     const view = document.getElementById('viewLivePlaylists');
     if (view && view.classList.contains('active')) renderLivePlaylistsView();
 }
 
 function closeLivePlaylistsView() {
+    if (livePlaylistViewerActive && typeof closeFullScreenModalDirect === 'function') {
+        closeFullScreenModalDirect();
+    }
     if (livePlaylistListUnsubscribe) livePlaylistListUnsubscribe();
     if (livePlaylistRoomUnsubscribe) livePlaylistRoomUnsubscribe();
     livePlaylistListUnsubscribe = null;

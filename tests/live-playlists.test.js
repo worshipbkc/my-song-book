@@ -112,6 +112,131 @@ test('Editor image swipes select the adjacent shared song', () => {
     assert.deepEqual(actions, ['next', 'previous']);
 });
 
+test('joining a Live room enters the existing fullscreen viewer and restores the previous song list on close', () => {
+    const classes = new Set();
+    const modal = {
+        classList: {
+            add(...names) {
+                names.forEach(name => classes.add(name));
+            },
+            toggle(name, enabled) {
+                if (enabled) classes.add(name);
+                else classes.delete(name);
+            },
+            remove(...names) {
+                names.forEach(name => classes.delete(name));
+            }
+        }
+    };
+    const originalSongs = [{ id: 'outside-live' }];
+    const songs = [
+        { id: 'song-a', title: 'First', imageUrl: 'https://example.test/a.jpg' },
+        { id: 'song-b', title: 'Second', imageUrl: 'https://example.test/b.jpg' }
+    ];
+    const room = { id: 'room-1', name: 'Sunday', songIds: ['song-a', 'song-b'], currentSongId: 'song-b' };
+    let openedSongId = null;
+    let managerRenderCount = 0;
+    const context = vm.createContext({
+        currentFilteredSongs: originalSongs,
+        currentFullscreenIndex: 3,
+        livePlaylistViewerActive: false,
+        livePlaylistPreviousFilteredSongs: null,
+        livePlaylistPreviousFullscreenIndex: null,
+        livePlaylistCurrentRoom: room,
+        isLivePlaylistEditor: () => true,
+        getLivePlaylistSong: id => songs.find(song => song.id === id),
+        openFullScreenModal: id => { openedSongId = id; },
+        renderLivePlaylistRoom: () => { managerRenderCount++; },
+        document: { getElementById: id => id === 'fullScreenModal' ? modal : null },
+        roomFixture: room
+    });
+    vm.runInContext(
+        `${extractFunction('openLivePlaylistFullscreen')}\n${extractFunction('closeLivePlaylistViewer')}`,
+        context
+    );
+
+    assert.equal(vm.runInContext('openLivePlaylistFullscreen(roomFixture)', context), true);
+    assert.equal(openedSongId, 'song-b');
+    assert.deepEqual(Array.from(context.currentFilteredSongs, song => song.id), ['song-a', 'song-b']);
+    assert.equal(context.currentFullscreenIndex, 1);
+    assert.equal(classes.has('live-shared-viewer'), true);
+    assert.equal(classes.has('live-shared-viewer-readonly'), false);
+
+    assert.equal(vm.runInContext('closeLivePlaylistViewer()', context), true);
+    assert.equal(context.currentFilteredSongs, originalSongs);
+    assert.equal(context.currentFullscreenIndex, 3);
+    assert.equal(classes.has('live-shared-viewer'), false);
+    assert.equal(managerRenderCount, 1);
+});
+
+test('fullscreen swipe controls the shared song only for Editors', () => {
+    const editorActions = [];
+    const editor = vm.createContext({
+        livePlaylistViewerActive: true,
+        isLivePlaylistEditor: () => true,
+        updateLivePlaylistQueue: action => editorActions.push(action)
+    });
+    const memberActions = [];
+    const member = vm.createContext({
+        livePlaylistViewerActive: true,
+        isLivePlaylistEditor: () => false,
+        updateLivePlaylistQueue: action => memberActions.push(action)
+    });
+    vm.runInContext(extractFunction('handleLivePlaylistFullscreenSlide'), editor);
+    vm.runInContext(extractFunction('handleLivePlaylistFullscreenSlide'), member);
+
+    assert.equal(vm.runInContext('handleLivePlaylistFullscreenSlide(1)', editor), true);
+    assert.equal(vm.runInContext('handleLivePlaylistFullscreenSlide(-1)', member), true);
+    assert.deepEqual(editorActions, ['next']);
+    assert.deepEqual(memberActions, []);
+});
+
+test('fullscreen follows shared song changes without refreshing on heartbeat-only updates', () => {
+    const classes = new Set(['active']);
+    const modal = {
+        classList: {
+            contains: name => classes.has(name),
+            toggle(name, enabled) {
+                if (enabled) classes.add(name);
+                else classes.delete(name);
+            }
+        }
+    };
+    const pageCounter = { innerText: '' };
+    const songs = ['song-a', 'song-b', 'song-c'].map(id => ({ id }));
+    const previousRoom = { songIds: ['song-a', 'song-b'], currentSongId: 'song-a' };
+    const changedSongRoom = { songIds: ['song-a', 'song-b'], currentSongId: 'song-b' };
+    const updatedQueueRoom = { songIds: ['song-a', 'song-b', 'song-c'], currentSongId: 'song-b' };
+    let contentRefreshCount = 0;
+    const context = vm.createContext({
+        livePlaylistViewerActive: true,
+        currentFilteredSongs: [],
+        currentFullscreenIndex: 0,
+        previousRoom,
+        changedSongRoom,
+        updatedQueueRoom,
+        isLivePlaylistEditor: () => false,
+        getLivePlaylistSong: id => songs.find(song => song.id === id),
+        updateFullScreenContent: () => { contentRefreshCount++; },
+        document: {
+            getElementById: id => id === 'fullScreenModal' ? modal : id === 'pageCounter' ? pageCounter : null
+        }
+    });
+    vm.runInContext(extractFunction('syncLivePlaylistFullscreen'), context);
+
+    assert.equal(vm.runInContext('syncLivePlaylistFullscreen(changedSongRoom, previousRoom)', context), true);
+    assert.equal(context.currentFullscreenIndex, 1);
+    assert.equal(contentRefreshCount, 1);
+    assert.equal(classes.has('live-shared-viewer-readonly'), true);
+
+    vm.runInContext('syncLivePlaylistFullscreen(changedSongRoom, changedSongRoom)', context);
+    assert.equal(contentRefreshCount, 1);
+
+    vm.runInContext('syncLivePlaylistFullscreen(updatedQueueRoom, changedSongRoom)', context);
+    assert.equal(pageCounter.innerText, '2 / 3');
+    assert.equal(contentRefreshCount, 1);
+});
+
 test('Live room shares the song image and reserves navigation controls for Editors', () => {
     function renderRoom(isEditor) {
         const content = { innerHTML: '', contains: () => false, querySelector: () => null };

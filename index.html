@@ -27,7 +27,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=20261228s">
+    <link rel="stylesheet" href="style.css?v=20261228t">
 </head>
 <body id="bodyContainer">
 <div id="splashScreen">
@@ -548,7 +548,7 @@
     
         <!-- ផ្នែកខាងស្តាំ៖ ប្រមូលប៊ូតុងទាំង ៤ ដាក់ចូលគ្នា មិនឲ្យរួញតូច (flex-shrink: 0) -->
         <div style="display: flex; gap: 12px; align-items: center; flex-shrink: 0;">
-            <button onclick="toggleMetronomePanel()" style="background:none; border:none; color:#10b981; font-size:1.2rem; cursor:pointer; padding: 4px;" title="Metronome"><i class="fa-solid fa-stopwatch"></i></button>
+            <button id="fullscreenMetronomeButton" onclick="toggleMetronomePanel()" style="background:none; border:none; color:#10b981; font-size:1.2rem; cursor:pointer; padding: 4px;" title="Metronome"><i class="fa-solid fa-stopwatch"></i></button>
             <button onclick="togglePresentationMode()" style="background:none; border:none; color:inherit; font-size:1.2rem; cursor:pointer; padding: 4px;" title="បញ្ចាំងលើអេក្រង់ធំ (Presentation)"><i class="fa-solid fa-desktop"></i></button>
             <button onclick="rotateImage()" style="background:none; border:none; color:inherit; font-size:1.2rem; cursor:pointer; padding: 4px;" title="បង្វិលរូបភាព (Rotate)"><i class="fa-solid fa-rotate-right"></i></button>
             <button onclick="closeFullScreenModalDirect()" style="background:none; border:none; color:inherit; font-size:1.5rem; cursor:pointer; padding: 4px;">✖</button>
@@ -1022,8 +1022,8 @@
 <script src="app-storage.js?v=20261219a"></script>
 <script src="app-settings.js?v=20261228f"></script>
 <script src="app-search.js?v=20261219d"></script>
-<script src="app.js?v=20261228s"></script>
-<script src="live-playlists.js?v=20261228g"></script>
+<script src="app.js?v=20261228t"></script>
+<script src="live-playlists.js?v=20261228h"></script>
 
 <div class="app-view" id="viewTuner">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-top: 5px;">
