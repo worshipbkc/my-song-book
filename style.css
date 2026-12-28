@@ -175,6 +175,47 @@ img { -webkit-touch-callout: none; pointer-events: none; }
 #splashScreen img { max-width: 70%; max-height: 60%; object-fit: contain; border-radius: 16px; pointer-events: auto; }
 #splashScreen.hide { opacity: 0; visibility: hidden; }
 
+.new-year-greeting {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.new-year-greeting.is-visible {
+    visibility: visible;
+    animation: new-year-greeting-pop 5.6s ease both;
+}
+
+.new-year-greeting img {
+    display: block;
+    width: min(92vw, 720px);
+    max-height: 62vh;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.32));
+}
+
+@keyframes new-year-greeting-pop {
+    0% { opacity: 0; transform: scale(0.92); }
+    6% { opacity: 1; transform: scale(1); }
+    90% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(0.98); visibility: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .new-year-greeting.is-visible {
+        animation: none;
+        opacity: 1;
+        visibility: visible;
+    }
+}
+
 /* =========================================
    Premium iOS-style Home Dashboard
 ========================================= */

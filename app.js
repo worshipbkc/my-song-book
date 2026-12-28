@@ -281,6 +281,21 @@ function goBackToMain() {
 function hideSplashScreen() {
     const splash = document.getElementById('splashScreen');
     if (splash) splash.classList.add('hide');
+
+    const greeting = document.getElementById('newYearGreeting');
+    if (greeting && !greeting.dataset.scheduled && shouldShowNewYearGreeting()) {
+        greeting.dataset.scheduled = 'true';
+        setTimeout(() => {
+            const image = greeting.querySelector('img');
+            if (image) image.src = image.src;
+            greeting.classList.add('is-visible');
+            setTimeout(() => greeting.classList.remove('is-visible'), 5600);
+        }, 400);
+    }
+}
+
+function shouldShowNewYearGreeting(now = new Date()) {
+    return now.getTime() < new Date(2027, 0, 3).getTime();
 }
 
 function scheduleSplashHide() {
