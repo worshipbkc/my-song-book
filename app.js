@@ -674,6 +674,7 @@ function listenToSongsChanges() {
             updateTotalSongCount();
             saveSongsToIndexedDB(songsList);
             checkNewSongsNotification();
+            if (typeof refreshLivePlaylistSourceData === 'function') refreshLivePlaylistSourceData();
         }
         const homeView = document.getElementById('viewHome');
         if (homeView && homeView.classList.contains('active')) renderHomeView();
@@ -939,6 +940,7 @@ async function fetchAllSongsSilently(source = 'default', refreshViewId = null) {
         updateTotalSongCount();
         saveSongsToIndexedDB(songsList);
         checkNewSongsNotification();
+        if (typeof refreshLivePlaylistSourceData === 'function') refreshLivePlaylistSourceData();
         return true;
     } catch (err) {
         console.error("Firebase Songs Fetch Error:", err);
@@ -946,6 +948,7 @@ async function fetchAllSongsSilently(source = 'default', refreshViewId = null) {
         if (!isScopedRefresh || isRefreshViewStillActive()) updateOnlineStatus();
         songsLoadError = true;
         isDataLoaded = true;
+        if (typeof refreshLivePlaylistSourceData === 'function') refreshLivePlaylistSourceData();
         if (isScopedRefresh) {
             if (isRefreshViewStillActive()) {
                 if (refreshViewId === 'viewHome') {
@@ -1112,12 +1115,14 @@ function listenToAuth() {
                     }
                 }
                 playlistDataReady = true;
+                if (typeof refreshLivePlaylistSourceData === 'function') refreshLivePlaylistSourceData();
                 renderPlaylistsView();
                 maybeOpenEmptyPlaylistCreateModal();
             }).catch((error) => {
                 console.error('Unable to load user data:', error);
                 playlistDataReady = true;
                 playlistDataLoadFailed = true;
+                if (typeof refreshLivePlaylistSourceData === 'function') refreshLivePlaylistSourceData();
                 renderPlaylistsView();
                 showToast('មិនអាចទាញយក Playlist ពី Cloud បានទេ', 'warning');
             });

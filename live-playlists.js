@@ -15,6 +15,7 @@ let livePlaylistLoadError = false;
 let livePlaylistCreateOpen = false;
 let livePlaylistSongSearchQuery = '';
 let livePlaylistHeartbeatWarningShown = false;
+let livePlaylistSwipeStart = null;
 
 function normalizeLivePlaylistRoom(id, data) {
     if (!data || data.active !== true || typeof data.name !== 'string' || !Array.isArray(data.songIds)) {
@@ -49,10 +50,19 @@ function isLivePlaylistEditorOnline(heartbeat, now = Date.now()) {
 }
 
 function buildLivePlaylistQueueUpdate(room, action, songId) {
-    if (!room || !Array.isArray(room.songIds) || typeof songId !== 'string') return null;
+    if (!room || !Array.isArray(room.songIds)) return null;
 
     const songIds = [...room.songIds];
     let currentSongId = room.currentSongId;
+    if (action === 'next' || action === 'previous') {
+        if (songIds.length < 2) return null;
+        const currentIndex = Math.max(0, songIds.indexOf(currentSongId));
+        const offset = action === 'next' ? 1 : -1;
+        const nextIndex = (currentIndex + offset + songIds.length) % songIds.length;
+        return { songIds, currentSongId: songIds[nextIndex] };
+    }
+
+    if (typeof songId !== 'string') return null;
     const index = songIds.indexOf(songId);
 
     if (action === 'add') {
@@ -79,9 +89,52 @@ function buildLivePlaylistQueueUpdate(room, action, songId) {
     return { songIds, currentSongId };
 }
 
+function getLivePlaylistImportSongIds(sourceSongIds, songs) {
+    if (!Array.isArray(sourceSongIds) || !Array.isArray(songs)) return [];
+    const availableSongIds = new Set(
+        songs.filter(song => song && typeof song.id === 'string').map(song => song.id)
+    );
+    return Array.from(new Set(
+        sourceSongIds.filter(songId =>
+            typeof songId === 'string' &&
+            songId.length > 0 &&
+            songId.length <= 128 &&
+            availableSongIds.has(songId)
+        )
+    ));
+}
+
 function getLivePlaylistSong(songId) {
     if (!Array.isArray(songsList)) return null;
     return songsList.find(song => song && song.id === songId) || null;
+}
+
+function getLivePlaylistSourceNames() {
+    if (typeof playlists === 'undefined' || !playlists || typeof playlists !== 'object') return [];
+    return Object.keys(playlists).filter(name => name !== 'Favorite' && Array.isArray(playlists[name]));
+}
+
+function isLivePlaylistSourcesReady() {
+    const playlistsReady = typeof playlistDataReady === 'undefined' || playlistDataReady;
+    const songsReady = typeof isDataLoaded === 'undefined' || isDataLoaded;
+    return playlistsReady && songsReady;
+}
+
+function getLivePlaylistSourceOptions() {
+    const names = getLivePlaylistSourceNames();
+    let placeholder = 'ជ្រើសរើស Playlist...';
+    if (!isLivePlaylistSourcesReady()) placeholder = 'កំពុងទាញយកទិន្នន័យ Playlist និងបទចម្រៀង...';
+    else if (names.length === 0) placeholder = 'មិនទាន់មាន Playlist ផ្ទាល់ខ្លួនទេ';
+
+    return `<option value="">${escapeHtml(placeholder)}</option>` +
+        names.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+}
+
+function refreshLivePlaylistSourceData() {
+    const view = document.getElementById('viewLivePlaylists');
+    if (!view || !view.classList.contains('active')) return;
+    if (livePlaylistCurrentRoom) renderLivePlaylistRoom(livePlaylistCurrentRoom);
+    else renderLivePlaylistList();
 }
 
 function getLivePlaylistRoomCollection() {
@@ -258,6 +311,18 @@ function renderLivePlaylistRoom(room) {
     if (createButton) createButton.hidden = true;
 
     const currentSong = getLivePlaylistSong(room.currentSongId);
+    const currentImageUrl = currentSong ? safeImageUrl(currentSong.imageUrl) : '';
+    const currentIndex = room.songIds.indexOf(room.currentSongId);
+    const slideMarkup = currentImageUrl
+        ? `<img class="live-shared-image" data-live-shared-image src="${escapeHtml(currentImageUrl)}" alt="${escapeHtml(currentSong.title || 'រូបភាពបទចម្រៀង')}" draggable="false">`
+        : `<div class="live-room-empty">${currentSong ? 'បទនេះមិនមានរូបភាពទេ' : 'បន្ថែមបទដើម្បីចាប់ផ្តើម Live'}</div>`;
+    const slideControls = isLivePlaylistEditor()
+        ? `<div class="live-slide-controls">
+            <button class="live-action-button" type="button" data-live-action="previous-song" aria-label="បទមុន" title="បទមុន" ${room.songIds.length < 2 ? 'disabled' : ''}><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+            <span>${currentSong ? `${currentIndex + 1} / ${room.songIds.length}` : `0 / ${room.songIds.length}`}</span>
+            <button class="live-action-button" type="button" data-live-action="next-song" aria-label="បទបន្ទាប់" title="បទបន្ទាប់" ${room.songIds.length < 2 ? 'disabled' : ''}><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+        </div>`
+        : `<div class="live-slide-controls"><span>${currentSong ? `${currentIndex + 1} / ${room.songIds.length}` : `0 / ${room.songIds.length}`}</span></div>`;
     const queueMarkup = room.songIds.length
         ? room.songIds.map((songId, index) => {
             const song = getLivePlaylistSong(songId);
@@ -273,7 +338,6 @@ function renderLivePlaylistRoom(room) {
             return `<article class="live-room-song${current ? ' current' : ''}">
                 <div class="live-room-song-title">${index + 1}. ${escapeHtml(titleText)}${artistText}</div>
                 <div class="live-room-song-actions">
-                    <button class="live-action-button" type="button" data-live-action="play-song" data-song-id="${escapeHtml(songId)}" aria-label="ចាក់លើឧបករណ៍ខ្ញុំ" title="ចាក់លើឧបករណ៍ខ្ញុំ"><i class="fa-solid fa-play" aria-hidden="true"></i></button>
                     ${editorActions}
                 </div>
             </article>`;
@@ -281,11 +345,25 @@ function renderLivePlaylistRoom(room) {
         : '<div class="live-room-empty">មិនទាន់មានបទក្នុងបញ្ជីទេ</div>';
 
     const editorTools = isLivePlaylistEditor()
-        ? `<form class="live-room-song-search" data-live-song-search-form>
-            <label class="live-song-search-label" for="livePlaylistSongSearch">ស្វែងរកបទដើម្បីបន្ថែម</label>
-            <input class="live-song-search-input" id="livePlaylistSongSearch" type="search" data-live-song-search autocomplete="off" placeholder="ស្វែងរកបទដើម្បីបន្ថែម" value="${escapeHtml(livePlaylistSongSearchQuery)}">
-            <div class="live-room-song-list" id="livePlaylistSongSearchResults"></div>
-        </form>`
+        ? `<section class="live-room-source-picker" aria-labelledby="livePlaylistSourcesTitle">
+            <h4 id="livePlaylistSourcesTitle">ជ្រើសរើសបទសម្រាប់ Live</h4>
+            <div class="live-playlist-import">
+                <label class="live-song-search-label" for="liveExistingPlaylistSelect">ជម្រើសទី១៖ ជ្រើសពី Playlist ដែលមានស្រាប់</label>
+                <select id="liveExistingPlaylistSelect" class="live-playlist-source-select" ${!isLivePlaylistSourcesReady() || getLivePlaylistSourceNames().length === 0 ? 'disabled' : ''}>
+                    ${getLivePlaylistSourceOptions()}
+                </select>
+                <p class="live-source-warning">ការជ្រើស Playlist នឹងជំនួសបទក្នុងបញ្ជី Live បច្ចុប្បន្ន។</p>
+                <button class="live-action-button primary" type="button" data-live-action="replace-from-playlist" ${!isLivePlaylistSourcesReady() || getLivePlaylistSourceNames().length === 0 ? 'disabled' : ''}>
+                    <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i> ជ្រើស Playlist និងជំនួសបញ្ជី Live
+                </button>
+            </div>
+            <form class="live-room-song-search" data-live-song-search-form>
+                <h4>ជម្រើសទី២៖ បន្ថែមបទម្តងមួយពីចម្រៀងទាំងអស់</h4>
+                <label class="live-song-search-label" for="livePlaylistSongSearch">ស្វែងរកបទដើម្បីបន្ថែម</label>
+                <input class="live-song-search-input" id="livePlaylistSongSearch" type="search" data-live-song-search autocomplete="off" placeholder="ស្វែងរកបទដើម្បីបន្ថែម" value="${escapeHtml(livePlaylistSongSearchQuery)}">
+                <div class="live-room-song-list" id="livePlaylistSongSearchResults"></div>
+            </form>
+        </section>`
         : '';
 
     content.innerHTML = `<section class="live-room-panel">
@@ -297,21 +375,17 @@ function renderLivePlaylistRoom(room) {
             <h3>${escapeHtml(room.name)}</h3>
             <span id="liveRoomPresenceStatus" class="live-room-presence" role="status"></span>
         </div>
-        <div class="live-room-queue">
-            <div class="live-room-panel-heading">
-                <strong>បទបច្ចុប្បន្ន</strong>
-                ${currentSong ? `<button class="live-action-button primary" type="button" data-live-action="play-current"><i class="fa-solid fa-play" aria-hidden="true"></i> ចាក់លើឧបករណ៍ខ្ញុំ</button>` : ''}
-            </div>
-            <div class="live-room-song${currentSong ? ' current' : ''}">
-                <div class="live-room-song-title">${currentSong ? escapeHtml(currentSong.title || 'មិនស្គាល់') : 'មិនទាន់មានបទក្នុងបញ្ជីទេ'}</div>
-            </div>
+        <div class="live-shared-slide">
+            <div class="live-slide-title">${currentSong ? escapeHtml(currentSong.title || 'មិនស្គាល់') : 'មិនទាន់មានបទក្នុងបញ្ជីទេ'}</div>
+            ${slideMarkup}
+            ${slideControls}
+            <p class="live-slide-follow-note">Editor ប្តូររូបភាព ឬបទ ក្រុមភ្លេងនឹងឃើញភ្លាមៗ</p>
         </div>
         <div class="live-room-queue">
             <div class="live-room-panel-heading"><strong>បញ្ជីបទ</strong><span>${room.songIds.length} បទ</span></div>
             ${queueMarkup}
         </div>
-        <p class="live-room-audio-note">សំឡេងនឹងចាក់តែលើឧបករណ៍របស់អ្នក</p>
-        ${editorTools}
+        ${isLivePlaylistEditor() ? editorTools : ''}
     </section>`;
 
     updateLivePlaylistPresenceLabel();
@@ -487,25 +561,64 @@ async function updateLivePlaylistQueue(action, songId) {
     }
 }
 
-async function playLivePlaylistSong(songId) {
-    const song = getLivePlaylistSong(songId);
-    if (!song) {
-        showToast('មិនអាចចាក់បទនេះបានទេ', 'warning');
+async function importExistingPlaylistIntoLive() {
+    if (!isLivePlaylistEditor() || !livePlaylistCurrentRoomId) {
+        showToast('អ្នកគ្មានសិទ្ធិជា Editor ទេ', 'error');
+        return;
+    }
+    if (!isLivePlaylistSourcesReady()) {
+        showToast('កំពុងទាញយកទិន្នន័យ Playlist និងបទចម្រៀង...', 'warning');
         return;
     }
 
-    const queue = livePlaylistCurrentRoom.songIds
-        .map(id => getLivePlaylistSong(id))
-        .filter(Boolean);
-    const index = queue.findIndex(item => item.id === songId);
-    if (index === -1) {
-        showToast('មិនអាចចាក់បទនេះបានទេ', 'warning');
+    const select = document.getElementById('liveExistingPlaylistSelect');
+    const playlistName = select ? select.value : '';
+    const sourceSongIds = playlistName && typeof playlists !== 'undefined'
+        ? playlists[playlistName]
+        : null;
+    if (!Array.isArray(sourceSongIds)) {
+        showToast('សូមជ្រើសរើស Playlist ដែលមានស្រាប់', 'warning');
         return;
     }
 
-    currentPlayQueue = queue;
-    currentQueueIndex = index;
-    playQueueIndex(index);
+    const songIds = getLivePlaylistImportSongIds(sourceSongIds, songsList);
+    if (songIds.length === 0) {
+        showToast('Playlist នេះគ្មានបទដែលអាចបន្ថែមបានទេ', 'warning');
+        return;
+    }
+    if (songIds.length > LIVE_PLAYLIST_MAX_SONGS) {
+        showToast('Playlist នេះមានបទលើសកំណត់សម្រាប់ Live', 'warning');
+        return;
+    }
+
+    showCustomConfirm(
+        'ជំនួសបញ្ជី Live',
+        'Playlist ដែលបានជ្រើសនឹងជំនួសបទក្នុងបញ្ជី Live បច្ចុប្បន្ន។',
+        async () => {
+            const roomId = livePlaylistCurrentRoomId;
+            try {
+                await db.runTransaction(transaction => {
+                    const roomRef = getLivePlaylistRoomCollection().doc(roomId);
+                    return transaction.get(roomRef).then(snapshot => {
+                        const room = snapshot.exists
+                            ? normalizeLivePlaylistRoom(snapshot.id, snapshot.data())
+                            : null;
+                        if (!room) throw new Error('Live Playlist room is no longer active');
+
+                        transaction.update(roomRef, {
+                            songIds,
+                            currentSongId: songIds[0],
+                            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                    });
+                });
+                showToast('បញ្ជី Live ត្រូវបានជំនួសរួចរាល់', 'success');
+            } catch (error) {
+                console.error('Could not replace the Live Playlist queue:', error);
+                showToast('មិនអាចជំនួសបញ្ជី Live បានទេ', 'error');
+            }
+        }
+    );
 }
 
 function returnToLivePlaylistList() {
@@ -568,6 +681,8 @@ function handleLivePlaylistClick(event) {
         returnToLivePlaylistList();
     } else if (action === 'add-song') {
         updateLivePlaylistQueue('add', songId);
+    } else if (action === 'replace-from-playlist') {
+        importExistingPlaylistIntoLive();
     } else if (action === 'remove-song' || action === 'set-current' || action === 'move-up' || action === 'move-down') {
         const actionMap = {
             'remove-song': 'remove',
@@ -576,13 +691,39 @@ function handleLivePlaylistClick(event) {
             'move-down': 'down'
         };
         updateLivePlaylistQueue(actionMap[action], songId);
-    } else if (action === 'play-song') {
-        playLivePlaylistSong(songId);
-    } else if (action === 'play-current' && livePlaylistCurrentRoom) {
-        playLivePlaylistSong(livePlaylistCurrentRoom.currentSongId);
+    } else if (action === 'next-song') {
+        updateLivePlaylistQueue('next');
+    } else if (action === 'previous-song') {
+        updateLivePlaylistQueue('previous');
     } else if (action === 'end-room') {
         endLivePlaylistRoom();
     }
+}
+
+function handleLivePlaylistTouchStart(event) {
+    if (!isLivePlaylistEditor() || !event.target.closest('[data-live-shared-image]') || event.touches.length !== 1) {
+        livePlaylistSwipeStart = null;
+        return;
+    }
+
+    livePlaylistSwipeStart = {
+        x: event.touches[0].clientX,
+        y: event.touches[0].clientY
+    };
+}
+
+function handleLivePlaylistTouchEnd(event) {
+    if (!livePlaylistSwipeStart || event.changedTouches.length !== 1) {
+        livePlaylistSwipeStart = null;
+        return;
+    }
+
+    const deltaX = event.changedTouches[0].clientX - livePlaylistSwipeStart.x;
+    const deltaY = event.changedTouches[0].clientY - livePlaylistSwipeStart.y;
+    livePlaylistSwipeStart = null;
+    if (Math.abs(deltaX) < 55 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
+
+    updateLivePlaylistQueue(deltaX < 0 ? 'next' : 'previous');
 }
 
 function handleLivePlaylistSubmit(event) {
@@ -631,4 +772,9 @@ document.addEventListener('DOMContentLoaded', () => {
     view.addEventListener('click', handleLivePlaylistClick);
     view.addEventListener('submit', handleLivePlaylistSubmit);
     view.addEventListener('input', handleLivePlaylistInput);
+    view.addEventListener('touchstart', handleLivePlaylistTouchStart, { passive: true });
+    view.addEventListener('touchend', handleLivePlaylistTouchEnd, { passive: true });
+    view.addEventListener('touchcancel', () => {
+        livePlaylistSwipeStart = null;
+    }, { passive: true });
 });

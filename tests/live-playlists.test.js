@@ -63,6 +63,114 @@ test('queue updates preserve order and choose a valid current song after removal
     assert.equal(removed.currentSongId, 'song-a');
 });
 
+test('importing an existing Playlist preserves order and skips duplicates or missing songs', () => {
+    const context = loadHelpers('getLivePlaylistImportSongIds');
+    const importSongIds = vm.runInContext('getLivePlaylistImportSongIds', context);
+    const sourceIds = ['song-b', 'missing-song', 'song-a', 'song-b'];
+    const imported = importSongIds(sourceIds, [{ id: 'song-a' }, { id: 'song-b' }]);
+
+    assert.deepEqual(Array.from(imported), ['song-b', 'song-a']);
+    assert.deepEqual(sourceIds, ['song-b', 'missing-song', 'song-a', 'song-b']);
+});
+
+test('Live import offers custom Playlists but not the personal Favorites collection', () => {
+    const context = loadHelpers('getLivePlaylistSourceNames');
+    context.playlists = {
+        Favorite: ['song-a'],
+        Sunday: ['song-b'],
+        Invalid: 'not-a-song-list'
+    };
+    const getNames = vm.runInContext('getLivePlaylistSourceNames', context);
+
+    assert.deepEqual(Array.from(getNames()), ['Sunday']);
+});
+
+test('Editor navigation swipes wrap through the room queue', () => {
+    const context = loadHelpers('buildLivePlaylistQueueUpdate');
+    const updateQueue = vm.runInContext('buildLivePlaylistQueueUpdate', context);
+    const room = { songIds: ['song-a', 'song-b', 'song-c'], currentSongId: 'song-b' };
+
+    assert.equal(updateQueue(room, 'next').currentSongId, 'song-c');
+    assert.equal(updateQueue(room, 'previous').currentSongId, 'song-a');
+    assert.equal(updateQueue({ songIds: ['song-a'], currentSongId: 'song-a' }, 'next'), null);
+});
+
+test('Editor image swipes select the adjacent shared song', () => {
+    const actions = [];
+    const context = vm.createContext({
+        livePlaylistSwipeStart: null,
+        isLivePlaylistEditor: () => true,
+        updateLivePlaylistQueue: action => actions.push(action)
+    });
+    vm.runInContext(extractFunction('handleLivePlaylistTouchEnd'), context);
+
+    context.livePlaylistSwipeStart = { x: 120, y: 100 };
+    vm.runInContext('handleLivePlaylistTouchEnd({ changedTouches: [{ clientX: 40, clientY: 108 }] })', context);
+    context.livePlaylistSwipeStart = { x: 40, y: 100 };
+    vm.runInContext('handleLivePlaylistTouchEnd({ changedTouches: [{ clientX: 130, clientY: 104 }] })', context);
+
+    assert.deepEqual(actions, ['next', 'previous']);
+});
+
+test('Live room shares the song image and reserves navigation controls for Editors', () => {
+    function renderRoom(isEditor) {
+        const content = { innerHTML: '', contains: () => false, querySelector: () => null };
+        const title = { textContent: '' };
+        const createButton = { hidden: false };
+        const elements = {
+            livePlaylistsContent: content,
+            livePlaylistPageTitle: title,
+            createLivePlaylistButton: createButton
+        };
+        const songs = [
+            { id: 'song-a', title: 'First Song', imageUrl: 'https://example.test/song-a.jpg' },
+            { id: 'song-b', title: 'Second Song', imageUrl: 'https://example.test/song-b.jpg' }
+        ];
+        const room = {
+            id: 'room-1',
+            name: 'Sunday',
+            songIds: ['song-a', 'song-b'],
+            currentSongId: 'song-a'
+        };
+        const context = vm.createContext({
+            document: {
+                activeElement: null,
+                getElementById(id) {
+                    return elements[id] || null;
+                }
+            },
+            isLivePlaylistEditor: () => isEditor,
+            isLivePlaylistSourcesReady: () => true,
+            getLivePlaylistSourceNames: () => [],
+            getLivePlaylistSourceOptions: () => '<option value="">Choose</option>',
+            getLivePlaylistSong: id => songs.find(song => song.id === id),
+            safeImageUrl: value => value,
+            escapeHtml: value => String(value),
+            updateLivePlaylistPresenceLabel() {},
+            startLivePlaylistPresenceRefresh() {},
+            renderLivePlaylistSongSearchResults() {},
+            roomFixture: room,
+            livePlaylistSongSearchQuery: ''
+        });
+        vm.runInContext(extractFunction('renderLivePlaylistRoom'), context);
+        vm.runInContext('renderLivePlaylistRoom(roomFixture)', context);
+        return content.innerHTML;
+    }
+
+    const editorMarkup = renderRoom(true);
+    assert.match(editorMarkup, /data-live-shared-image/);
+    assert.match(editorMarkup, /data-live-action="next-song"/);
+    assert.match(editorMarkup, /data-live-action="replace-from-playlist"/);
+    assert.match(editorMarkup, /ជម្រើសទី២៖ បន្ថែមបទម្តងមួយពីចម្រៀងទាំងអស់/);
+    assert.doesNotMatch(editorMarkup, /data-live-action="play/);
+
+    const memberMarkup = renderRoom(false);
+    assert.match(memberMarkup, /data-live-shared-image/);
+    assert.doesNotMatch(memberMarkup, /data-live-action="next-song"/);
+    assert.doesNotMatch(memberMarkup, /replace-from-playlist/);
+    assert.doesNotMatch(memberMarkup, /data-live-action="play/);
+});
+
 test('editor presence expires after the heartbeat threshold', () => {
     const context = loadHelpers('isLivePlaylistEditorOnline');
     const isOnline = vm.runInContext('isLivePlaylistEditorOnline', context);
