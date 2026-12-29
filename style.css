@@ -3454,6 +3454,19 @@ body.dark-mode ::-webkit-scrollbar-thumb:hover {
     -webkit-user-drag: none;
 }
 
+.live-song-image-enter {
+    animation: live-song-image-enter 240ms ease-out both;
+}
+
+@keyframes live-song-image-enter {
+    from {
+        opacity: 0.35;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
 .live-slide-controls {
     display: flex;
     align-items: center;
@@ -3462,6 +3475,12 @@ body.dark-mode ::-webkit-scrollbar-thumb:hover {
     color: var(--text-secondary, #6b7280);
     font-size: 0.85rem;
     font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .live-song-image-enter {
+        animation: none;
+    }
 }
 
 .live-slide-follow-note {

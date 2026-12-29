@@ -256,6 +256,9 @@ test('joining a Live room enters the existing fullscreen viewer and restores the
         livePlaylistViewerActive: false,
         livePlaylistPreviousFilteredSongs: null,
         livePlaylistPreviousFullscreenIndex: null,
+        liveSongImageTransitionSequence: 0,
+        liveSongImageTransitionTimer: null,
+        clearTimeout,
         livePlaylistCurrentRoom: room,
         isLivePlaylistEditor: () => true,
         getLivePlaylistSong: id => songs.find(song => song.id === id),
@@ -331,6 +334,7 @@ test('fullscreen follows shared song changes without refreshing on heartbeat-onl
         updatedQueueRoom,
         isLivePlaylistEditor: () => false,
         getLivePlaylistSong: id => songs.find(song => song.id === id),
+        safeImageUrl: url => url || '',
         updateFullScreenContent: () => { contentRefreshCount++; },
         document: {
             getElementById: id => id === 'fullScreenModal' ? modal : id === 'pageCounter' ? pageCounter : null
@@ -349,6 +353,77 @@ test('fullscreen follows shared song changes without refreshing on heartbeat-onl
     vm.runInContext('syncLivePlaylistFullscreen(updatedQueueRoom, changedSongRoom)', context);
     assert.equal(pageCounter.innerText, '2 / 3');
     assert.equal(contentRefreshCount, 1);
+});
+
+test('Live room song changes update the current slide without rebuilding the panel', () => {
+    const songA = { id: 'song-a', title: 'First', imageUrl: 'https://example.test/a.jpg' };
+    const songB = { id: 'song-b', title: 'Second', imageUrl: 'https://example.test/b.jpg' };
+    const classes = new Set();
+    const image = {
+        dataset: { liveImageUrl: songA.imageUrl },
+        classList: {
+            add: name => classes.add(name),
+            remove: name => classes.delete(name)
+        },
+        matches: selector => selector === 'img',
+        isConnected: true,
+        src: songA.imageUrl,
+        alt: songA.title
+    };
+    const title = { textContent: songA.title };
+    const counter = { textContent: '1 / 2' };
+    const slide = {
+        querySelector(selector) {
+            if (selector === '.live-slide-title') return title;
+            if (selector === '.live-slide-controls > span') return counter;
+            if (selector === '[data-live-shared-image], .live-room-empty') return image;
+            return null;
+        }
+    };
+    const cards = [
+        { dataset: { liveQueueSongId: 'song-a' }, classList: { toggle(name, value) { this.current = value; } } },
+        { dataset: { liveQueueSongId: 'song-b' }, classList: { toggle(name, value) { this.current = value; } } }
+    ];
+    const panel = {
+        dataset: {
+            liveRoomId: 'room-1',
+            liveQueueKey: JSON.stringify(['song-a', 'song-b']),
+            liveCurrentSongId: 'song-a'
+        },
+        querySelector: selector => selector === '.live-shared-slide' ? slide : null,
+        querySelectorAll: () => cards
+    };
+    let transitionUrl = null;
+    let presenceRefreshCount = 0;
+    const context = vm.createContext({
+        document: {
+            getElementById: () => ({ querySelector: () => panel })
+        },
+        roomFixture: {
+            id: 'room-1',
+            songIds: ['song-a', 'song-b'],
+            currentSongId: 'song-b'
+        },
+        isLivePlaylistEditor: () => false,
+        getLivePlaylistSong: id => [songA, songB].find(song => song.id === id),
+        safeImageUrl: url => url,
+        transitionLiveSongImage: (target, url, update) => {
+            transitionUrl = url;
+            update();
+        },
+        updateLivePlaylistPresenceLabel: () => { presenceRefreshCount++; }
+    });
+    vm.runInContext(extractFunction('updateLivePlaylistRoomInPlace'), context);
+
+    assert.equal(vm.runInContext('updateLivePlaylistRoomInPlace(roomFixture)', context), true);
+    assert.equal(title.textContent, 'Second');
+    assert.equal(counter.textContent, '2 / 2');
+    assert.equal(transitionUrl, songB.imageUrl);
+    assert.equal(image.src, songB.imageUrl);
+    assert.equal(cards[0].classList.current, false);
+    assert.equal(cards[1].classList.current, true);
+    assert.equal(panel.dataset.liveCurrentSongId, 'song-b');
+    assert.equal(presenceRefreshCount, 1);
 });
 
 test('Live room shares the song image and reserves navigation controls for Editors', () => {

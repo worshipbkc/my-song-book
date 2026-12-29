@@ -25,6 +25,8 @@ let livePlaylistPreviousFilteredSongs = null;
 let livePlaylistPreviousFullscreenIndex = null;
 let livePlaylistSourceToolsOpen = false;
 let livePlaylistMoreActionsOpen = false;
+let liveSongImageTransitionSequence = 0;
+let liveSongImageTransitionTimer = null;
 
 function normalizeLivePlaylistRoom(id, data) {
     if (!data || data.active !== true || typeof data.name !== 'string' || !Array.isArray(data.songIds)) {
@@ -312,6 +314,96 @@ function renderLivePlaylistRoomLoading() {
     content.innerHTML = '<div class="live-room-notice">កំពុងភ្ជាប់...</div>';
 }
 
+function transitionLiveSongImage(image, imageUrl, updateImage) {
+    const sequence = ++liveSongImageTransitionSequence;
+    let applied = false;
+    clearTimeout(liveSongImageTransitionTimer);
+    liveSongImageTransitionTimer = null;
+    if (typeof Image === 'undefined') {
+        updateImage();
+        image.classList.remove('live-song-image-enter');
+        void image.offsetWidth;
+        image.classList.add('live-song-image-enter');
+        return;
+    }
+
+    const applyUpdate = () => {
+        if (applied || sequence !== liveSongImageTransitionSequence) return;
+        applied = true;
+        clearTimeout(liveSongImageTransitionTimer);
+        if (!image.isConnected) return;
+
+        updateImage();
+        image.classList.remove('live-song-image-enter');
+        void image.offsetWidth;
+        image.classList.add('live-song-image-enter');
+    };
+    const preloadedImage = new Image();
+    preloadedImage.onload = applyUpdate;
+    preloadedImage.onerror = applyUpdate;
+    preloadedImage.src = imageUrl;
+    if (preloadedImage.complete) applyUpdate();
+    else liveSongImageTransitionTimer = setTimeout(applyUpdate, 500);
+}
+
+function updateLivePlaylistRoomInPlace(room) {
+    const content = document.getElementById('livePlaylistsContent');
+    const panel = content && content.querySelector('[data-live-room-panel]');
+    if (!panel ||
+        panel.dataset.liveRoomId !== room.id ||
+        panel.dataset.liveQueueKey !== JSON.stringify(room.songIds)) {
+        return false;
+    }
+
+    const currentSongId = room.currentSongId || '';
+    if (panel.dataset.liveCurrentSongId !== currentSongId) {
+        const song = getLivePlaylistSong(currentSongId);
+        const slide = panel.querySelector('.live-shared-slide');
+        const title = slide && slide.querySelector('.live-slide-title');
+        const counter = slide && slide.querySelector('.live-slide-controls > span');
+        if (title) title.textContent = song ? song.title || 'មិនស្គាល់' : 'មិនទាន់មានបទក្នុងបញ្ជីទេ';
+        if (counter) {
+            const index = room.songIds.indexOf(currentSongId);
+            counter.textContent = `${song ? index + 1 : 0} / ${room.songIds.length}`;
+        }
+        panel.querySelectorAll('[data-live-queue-song-id]').forEach(item => {
+            item.classList.toggle('current', item.dataset.liveQueueSongId === currentSongId);
+        });
+
+        if (slide) {
+            const imageSlot = slide.querySelector('[data-live-shared-image], .live-room-empty');
+            const imageUrl = song ? safeImageUrl(song.imageUrl) : '';
+            if (imageUrl && imageSlot && imageSlot.matches('img')) {
+                if (imageSlot.dataset.liveImageUrl !== imageUrl) {
+                    transitionLiveSongImage(imageSlot, imageUrl, () => {
+                        imageSlot.dataset.liveImageUrl = imageUrl;
+                        imageSlot.alt = song.title || 'រូបភាពបទចម្រៀង';
+                        imageSlot.src = imageUrl;
+                    });
+                }
+            } else if (imageUrl) {
+                const image = document.createElement('img');
+                image.className = 'live-shared-image live-song-image-enter';
+                image.dataset.liveSharedImage = '';
+                image.dataset.liveImageUrl = imageUrl;
+                image.alt = song.title || 'រូបភាពបទចម្រៀង';
+                image.draggable = false;
+                image.src = imageUrl;
+                if (imageSlot) imageSlot.replaceWith(image);
+            } else {
+                const empty = document.createElement('div');
+                empty.className = 'live-room-empty';
+                empty.textContent = song ? 'បទនេះមិនមានរូបភាពទេ' : 'បន្ថែមបទដើម្បីចាប់ផ្តើម Live';
+                if (imageSlot) imageSlot.replaceWith(empty);
+            }
+        }
+        panel.dataset.liveCurrentSongId = currentSongId;
+    }
+
+    updateLivePlaylistPresenceLabel();
+    return true;
+}
+
 function subscribeToLivePlaylistRoom(roomId) {
     livePlaylistRoomUnsubscribe = getLivePlaylistRoomCollection().doc(roomId).onSnapshot(snapshot => {
         if (!snapshot.exists) {
@@ -336,7 +428,7 @@ function subscribeToLivePlaylistRoom(roomId) {
             } else if (!livePlaylistOpenViewerOnJoin && isLivePlaylistEditor()) {
                 renderLivePlaylistRoom(room);
             }
-        } else {
+        } else if (!updateLivePlaylistRoomInPlace(room)) {
             renderLivePlaylistRoom(room);
         }
     }, error => {
@@ -382,7 +474,7 @@ function renderLivePlaylistRoom(room) {
     const currentImageUrl = currentSong ? safeImageUrl(currentSong.imageUrl) : '';
     const currentIndex = room.songIds.indexOf(room.currentSongId);
     const slideMarkup = currentImageUrl
-        ? `<img class="live-shared-image" data-live-shared-image src="${escapeHtml(currentImageUrl)}" alt="${escapeHtml(currentSong.title || 'រូបភាពបទចម្រៀង')}" draggable="false">`
+        ? `<img class="live-shared-image" data-live-shared-image data-live-image-url="${escapeHtml(currentImageUrl)}" src="${escapeHtml(currentImageUrl)}" alt="${escapeHtml(currentSong.title || 'រូបភាពបទចម្រៀង')}" draggable="false">`
         : `<div class="live-room-empty">${currentSong ? 'បទនេះមិនមានរូបភាពទេ' : 'បន្ថែមបទដើម្បីចាប់ផ្តើម Live'}</div>`;
     const slideControls = isLivePlaylistEditor() && room.songIds.length > 1
         ? `<div class="live-slide-controls">
@@ -403,7 +495,7 @@ function renderLivePlaylistRoom(room) {
                     <button class="live-action-button" type="button" data-live-action="set-current" data-song-id="${escapeHtml(songId)}" aria-label="ជ្រើសរើសជាបទបច្ចុប្បន្ន" title="ជ្រើសរើសជាបទបច្ចុប្បន្ន"><i class="fa-solid fa-bullseye" aria-hidden="true"></i></button>
                     <button class="live-action-button danger" type="button" data-live-action="remove-song" data-song-id="${escapeHtml(songId)}" aria-label="ដកបទចេញពីបញ្ជី" title="ដកបទចេញពីបញ្ជី"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>`
                 : '';
-            return `<article class="live-room-song${current ? ' current' : ''}">
+            return `<article class="live-room-song${current ? ' current' : ''}" data-live-queue-song-id="${escapeHtml(songId)}">
                 <div class="live-room-song-title">${index + 1}. ${escapeHtml(titleText)}${artistText}</div>
                 <div class="live-room-song-actions">
                     ${editorActions}
@@ -439,7 +531,7 @@ function renderLivePlaylistRoom(room) {
         </details>`
         : '';
 
-    content.innerHTML = `<section class="live-room-panel">
+    content.innerHTML = `<section class="live-room-panel" data-live-room-panel data-live-room-id="${escapeHtml(room.id)}" data-live-queue-key="${escapeHtml(JSON.stringify(room.songIds))}" data-live-current-song-id="${escapeHtml(room.currentSongId || '')}">
         ${isLivePlaylistEditor() ? `<div class="live-room-toolbar">
             ${room.songIds.length ? '<button class="live-action-button primary" type="button" data-live-action="open-fullscreen"><i class="fa-solid fa-expand" aria-hidden="true"></i> បើក Full Screen</button>' : ''}
             <details class="live-room-more-actions" data-live-more-actions${livePlaylistMoreActionsOpen ? ' open' : ''}>
@@ -875,7 +967,16 @@ function syncLivePlaylistFullscreen(room, previousRoom = null, forceRefresh = fa
     }
     if (modal && modal.classList.contains('active')) {
         if (forceRefresh || songChanged) {
-            updateFullScreenContent();
+            const song = liveSongs[currentSongIndex];
+            const imageUrl = song && !(song.lyrics && song.lyrics.length > 5)
+                ? safeImageUrl(song.imageUrl)
+                : '';
+            const image = document.getElementById('fullScreenImg');
+            if (!forceRefresh && imageUrl && image) {
+                transitionLiveSongImage(image, imageUrl, updateFullScreenContent);
+            } else {
+                updateFullScreenContent();
+            }
         } else if (queueChanged) {
             const pageCounter = document.getElementById('pageCounter');
             if (pageCounter) pageCounter.innerText = `${currentFullscreenIndex + 1} / ${currentFilteredSongs.length}`;
@@ -895,6 +996,9 @@ function closeLivePlaylistViewer() {
     if (!livePlaylistViewerActive) return false;
 
     livePlaylistViewerActive = false;
+    liveSongImageTransitionSequence++;
+    clearTimeout(liveSongImageTransitionTimer);
+    liveSongImageTransitionTimer = null;
     const modal = document.getElementById('fullScreenModal');
     if (modal) {
         modal.classList.remove('live-shared-viewer', 'live-shared-viewer-readonly');
@@ -1104,6 +1208,9 @@ function updateLivePlaylistRoleUI() {
 }
 
 function closeLivePlaylistsView() {
+    liveSongImageTransitionSequence++;
+    clearTimeout(liveSongImageTransitionTimer);
+    liveSongImageTransitionTimer = null;
     if (livePlaylistViewerActive && typeof closeFullScreenModalDirect === 'function') {
         closeFullScreenModalDirect();
     }
