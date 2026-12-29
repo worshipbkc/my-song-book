@@ -3125,6 +3125,9 @@ body.dark-mode ::-webkit-scrollbar-thumb:hover {
     position: sticky;
     top: 0;
     z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     margin: 0 -16px 18px !important;
     padding: 10px 16px !important;
     border-bottom: 1px solid var(--border);
