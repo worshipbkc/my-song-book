@@ -3475,10 +3475,10 @@ body.dark-mode ::-webkit-scrollbar-thumb:hover {
     }
 
     .live-room-toolbar {
-        justify-content: flex-start;
+        justify-content: flex-end;
     }
 
-    .live-room-toolbar .live-action-button {
+    .live-room-toolbar > .live-action-button {
         flex: 1 1 auto;
     }
 
