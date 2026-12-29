@@ -17,6 +17,14 @@ function extractFunction(name) {
     return source.slice(start, end + 2);
 }
 
+function extractAsyncFunction(name) {
+    const start = source.indexOf(`async function ${name}(`);
+    assert.notEqual(start, -1, `Could not find ${name}`);
+    const end = source.indexOf('\n}\n', start);
+    assert.notEqual(end, -1, `Could not find the end of ${name}`);
+    return source.slice(start, end + 2);
+}
+
 function loadHelpers(...names) {
     const context = vm.createContext({});
     const declarations = [
@@ -83,6 +91,112 @@ test('Live import offers custom Playlists but not the personal Favorites collect
     const getNames = vm.runInContext('getLivePlaylistSourceNames', context);
 
     assert.deepEqual(Array.from(getNames()), ['Sunday']);
+});
+
+test('new Live form offers Playlist import and individual song search', () => {
+    const content = { innerHTML: '' };
+    const title = { textContent: '' };
+    const createButton = { hidden: true };
+    const elements = {
+        livePlaylistsContent: content,
+        livePlaylistPageTitle: title,
+        createLivePlaylistButton: createButton
+    };
+    const context = vm.createContext({
+        document: { getElementById: id => elements[id] || null },
+        livePlaylistCurrentRoomId: null,
+        livePlaylistCreateOpen: true,
+        livePlaylistCreateName: 'Sunday',
+        livePlaylistCreateSongIds: [],
+        livePlaylistCreateSearchQuery: '',
+        livePlaylistLoading: false,
+        livePlaylistLoadError: false,
+        livePlaylistRooms: [],
+        isLivePlaylistEditor: () => true,
+        isLivePlaylistEditorOnline: () => false,
+        isLivePlaylistSourcesReady: () => true,
+        getLivePlaylistSourceNames: () => ['Sunday'],
+        getLivePlaylistSourceOptions: () => '<option value="Sunday">Sunday</option>',
+        getLivePlaylistSong: () => null,
+        escapeHtml: value => String(value),
+        renderLivePlaylistCreateSongResults() {},
+        renderLivePlaylistCreateQueue() {}
+    });
+    vm.runInContext(extractFunction('renderLivePlaylistList'), context);
+    vm.runInContext('renderLivePlaylistList()', context);
+
+    assert.match(content.innerHTML, /name="roomName"/);
+    assert.match(content.innerHTML, /liveCreateExistingPlaylistSelect/);
+    assert.match(content.innerHTML, /data-live-action="create-import-playlist"/);
+    assert.match(content.innerHTML, /data-live-create-song-search/);
+    assert.match(content.innerHTML, /បន្ថែមចម្រៀង ឬ Playlist/);
+});
+
+test('creating a Live room stores selected songs and starts with the first song', async () => {
+    let savedRoom = null;
+    const submit = { disabled: false };
+    const roomRef = {
+        id: 'room-created',
+        set: async room => { savedRoom = room; }
+    };
+    const context = vm.createContext({
+        livePlaylistCreateSongIds: ['song-b', 'song-a'],
+        livePlaylistCreateOpen: true,
+        livePlaylistCreateName: 'Sunday',
+        livePlaylistCreateSearchQuery: 'test',
+        livePlaylistCurrentRoomId: null,
+        livePlaylistCurrentRoom: null,
+        livePlaylistSongSearchQuery: 'previous',
+        songsList: [{ id: 'song-a' }, { id: 'song-b' }],
+        formFixture: {
+            elements: { roomName: { value: ' Sunday Worship ' } },
+            querySelector: () => submit
+        },
+        isLivePlaylistEditor: () => true,
+        getLivePlaylistImportSongIds: (ids, songs) => Array.from(new Set(ids.filter(id => songs.some(song => song.id === id)))),
+        getLivePlaylistRoomCollection: () => ({ doc: () => roomRef }),
+        firebase: { firestore: { FieldValue: { serverTimestamp: () => 'timestamp' } } },
+        renderLivePlaylistsView() {},
+        showToast() {},
+        console: { error() {} }
+    });
+    vm.runInContext(extractAsyncFunction('createLivePlaylistRoom'), context);
+
+    await vm.runInContext('createLivePlaylistRoom(formFixture)', context);
+    assert.equal(savedRoom.name, 'Sunday Worship');
+    assert.deepEqual(Array.from(savedRoom.songIds), ['song-b', 'song-a']);
+    assert.equal(savedRoom.currentSongId, 'song-b');
+    assert.deepEqual(Array.from(context.livePlaylistCreateSongIds), []);
+    assert.equal(context.livePlaylistCreateSearchQuery, '');
+    assert.equal(context.livePlaylistCurrentRoomId, 'room-created');
+});
+
+test('creating a Live queue can combine a Playlist import with individually added songs', () => {
+    const context = loadHelpers(
+        'getLivePlaylistImportSongIds',
+        'importPlaylistIntoNewLivePlaylist',
+        'addSongToNewLivePlaylist',
+        'removeSongFromNewLivePlaylist'
+    );
+    const songs = [{ id: 'song-a' }, { id: 'song-b' }, { id: 'song-c' }];
+    context.livePlaylistCreateOpen = true;
+    context.livePlaylistCreateSongIds = ['song-a'];
+    context.isLivePlaylistEditor = () => true;
+    context.isLivePlaylistSourcesReady = () => true;
+    context.document = {
+        getElementById: () => ({ value: 'Sunday' })
+    };
+    context.playlists = { Sunday: ['song-a', 'song-b', 'missing-song'] };
+    context.songsList = songs;
+    context.getLivePlaylistSong = id => songs.find(song => song.id === id);
+    context.renderLivePlaylistCreateSongResults = () => {};
+    context.renderLivePlaylistCreateQueue = () => {};
+    context.showToast = () => {};
+    vm.runInContext('importPlaylistIntoNewLivePlaylist()', context);
+    vm.runInContext('addSongToNewLivePlaylist("song-c")', context);
+    vm.runInContext('removeSongFromNewLivePlaylist("song-a")', context);
+
+    assert.deepEqual(Array.from(context.livePlaylistCreateSongIds), ['song-b', 'song-c']);
 });
 
 test('Editor navigation swipes wrap through the room queue', () => {
@@ -369,6 +483,13 @@ test('Live header keeps the create button on the upper-right like the Playlist h
     assert.match(liveHeaderRule[0], /display:\s*flex/);
     assert.match(liveHeaderRule[0], /align-items:\s*center/);
     assert.match(liveHeaderRule[0], /justify-content:\s*space-between/);
+});
+
+test('mobile Live toolbar keeps the overflow menu aligned to the right', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
+
+    assert.match(css, /@media \(max-width:\s*430px\)[\s\S]*?\.live-room-toolbar\s*\{\s*justify-content:\s*flex-end;/);
+    assert.match(css, /\.live-room-toolbar\s*>\s*\.live-action-button\s*\{\s*flex:\s*1\s+1\s+auto;/);
 });
 
 test('editor presence expires after the heartbeat threshold', () => {
