@@ -275,7 +275,9 @@ test('Live room shares the song image and reserves navigation controls for Edito
             startLivePlaylistPresenceRefresh() {},
             renderLivePlaylistSongSearchResults() {},
             roomFixture: room,
-            livePlaylistSongSearchQuery: ''
+            livePlaylistSongSearchQuery: '',
+            livePlaylistSourceToolsOpen: false,
+            livePlaylistMoreActionsOpen: false
         });
         vm.runInContext(extractFunction('renderLivePlaylistRoom'), context);
         vm.runInContext('renderLivePlaylistRoom(roomFixture)', context);
@@ -286,7 +288,10 @@ test('Live room shares the song image and reserves navigation controls for Edito
     assert.match(editorMarkup, /data-live-shared-image/);
     assert.match(editorMarkup, /data-live-action="next-song"/);
     assert.match(editorMarkup, /data-live-action="replace-from-playlist"/);
-    assert.match(editorMarkup, /ជម្រើសទី២៖ បន្ថែមបទម្តងមួយពីចម្រៀងទាំងអស់/);
+    assert.match(editorMarkup, /data-live-source-tools/);
+    assert.match(editorMarkup, /បន្ថែម ឬកែសម្រួលបទ/);
+    assert.match(editorMarkup, /data-live-action="end-room"/);
+    assert.doesNotMatch(editorMarkup, /data-live-action="back-to-rooms"/);
     assert.doesNotMatch(editorMarkup, /data-live-action="play/);
 
     const memberMarkup = renderRoom(false);
@@ -294,6 +299,76 @@ test('Live room shares the song image and reserves navigation controls for Edito
     assert.doesNotMatch(memberMarkup, /data-live-action="next-song"/);
     assert.doesNotMatch(memberMarkup, /replace-from-playlist/);
     assert.doesNotMatch(memberMarkup, /data-live-action="play/);
+});
+
+test('empty Live room keeps song setup collapsed and hides unusable controls', () => {
+    const content = { innerHTML: '', contains: () => false, querySelector: () => null };
+    const elements = {
+        livePlaylistsContent: content,
+        livePlaylistPageTitle: { textContent: '' },
+        createLivePlaylistButton: { hidden: false }
+    };
+    const context = vm.createContext({
+        document: {
+            activeElement: null,
+            getElementById: id => elements[id] || null
+        },
+        isLivePlaylistEditor: () => true,
+        isLivePlaylistSourcesReady: () => true,
+        getLivePlaylistSourceNames: () => [],
+        getLivePlaylistSourceOptions: () => '<option value="">Choose</option>',
+        getLivePlaylistSong: () => null,
+        safeImageUrl: value => value,
+        escapeHtml: value => String(value),
+        updateLivePlaylistPresenceLabel() {},
+        startLivePlaylistPresenceRefresh() {},
+        renderLivePlaylistSongSearchResults() {},
+        roomFixture: { id: 'room-1', name: 'Sunday', songIds: [], currentSongId: null },
+        livePlaylistSongSearchQuery: '',
+        livePlaylistSourceToolsOpen: false,
+        livePlaylistMoreActionsOpen: false
+    });
+    vm.runInContext(extractFunction('renderLivePlaylistRoom'), context);
+    vm.runInContext('renderLivePlaylistRoom(roomFixture)', context);
+
+    assert.match(content.innerHTML, /data-live-source-tools(?! open)/);
+    assert.doesNotMatch(content.innerHTML, /data-live-action="previous-song"/);
+    assert.doesNotMatch(content.innerHTML, /data-live-action="next-song"/);
+    assert.doesNotMatch(content.innerHTML, /data-live-action="open-fullscreen"/);
+});
+
+test('Live header back returns Editors to rooms and other viewers to Playlists', () => {
+    let editorReturnedToRooms = false;
+    let viewerDestination = null;
+    const editorContext = vm.createContext({
+        livePlaylistCurrentRoomId: 'room-1',
+        isLivePlaylistEditor: () => true,
+        returnToLivePlaylistList: () => { editorReturnedToRooms = true; },
+        switchTab() { this.switchedTab = true; }
+    });
+    const viewerContext = vm.createContext({
+        livePlaylistCurrentRoomId: null,
+        isLivePlaylistEditor: () => false,
+        returnToLivePlaylistList() { this.returnedToRooms = true; },
+        switchTab: tab => { viewerDestination = tab; }
+    });
+    vm.runInContext(extractFunction('handleLivePlaylistHeaderBack'), editorContext);
+    vm.runInContext(extractFunction('handleLivePlaylistHeaderBack'), viewerContext);
+
+    vm.runInContext('handleLivePlaylistHeaderBack()', editorContext);
+    vm.runInContext('handleLivePlaylistHeaderBack()', viewerContext);
+    assert.equal(editorReturnedToRooms, true);
+    assert.equal(viewerDestination, 'playlists');
+});
+
+test('Live header keeps the create button on the upper-right like the Playlist header', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
+    const liveHeaderRule = css.match(/\.live-playlists-header\s*\{[^}]*\}/s);
+
+    assert.ok(liveHeaderRule, 'Missing Live Playlist header styles');
+    assert.match(liveHeaderRule[0], /display:\s*flex/);
+    assert.match(liveHeaderRule[0], /align-items:\s*center/);
+    assert.match(liveHeaderRule[0], /justify-content:\s*space-between/);
 });
 
 test('editor presence expires after the heartbeat threshold', () => {

@@ -20,6 +20,8 @@ let livePlaylistViewerActive = false;
 let livePlaylistOpenViewerOnJoin = false;
 let livePlaylistPreviousFilteredSongs = null;
 let livePlaylistPreviousFullscreenIndex = null;
+let livePlaylistSourceToolsOpen = false;
+let livePlaylistMoreActionsOpen = false;
 
 function normalizeLivePlaylistRoom(id, data) {
     if (!data || data.active !== true || typeof data.name !== 'string' || !Array.isArray(data.songIds)) {
@@ -326,6 +328,10 @@ function handleLivePlaylistRoomEnded() {
 function renderLivePlaylistRoom(room) {
     const content = document.getElementById('livePlaylistsContent');
     if (!content) return;
+    const sourceTools = content.querySelector('[data-live-source-tools]');
+    const moreActions = content.querySelector('[data-live-more-actions]');
+    if (sourceTools) livePlaylistSourceToolsOpen = sourceTools.open;
+    if (moreActions) livePlaylistMoreActionsOpen = moreActions.open;
     const focusedSearch = document.activeElement &&
         document.activeElement.matches('[data-live-song-search]') &&
         content.contains(document.activeElement);
@@ -343,7 +349,7 @@ function renderLivePlaylistRoom(room) {
     const slideMarkup = currentImageUrl
         ? `<img class="live-shared-image" data-live-shared-image src="${escapeHtml(currentImageUrl)}" alt="${escapeHtml(currentSong.title || 'រូបភាពបទចម្រៀង')}" draggable="false">`
         : `<div class="live-room-empty">${currentSong ? 'បទនេះមិនមានរូបភាពទេ' : 'បន្ថែមបទដើម្បីចាប់ផ្តើម Live'}</div>`;
-    const slideControls = isLivePlaylistEditor()
+    const slideControls = isLivePlaylistEditor() && room.songIds.length > 1
         ? `<div class="live-slide-controls">
             <button class="live-action-button" type="button" data-live-action="previous-song" aria-label="បទមុន" title="បទមុន" ${room.songIds.length < 2 ? 'disabled' : ''}><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
             <span>${currentSong ? `${currentIndex + 1} / ${room.songIds.length}` : `0 / ${room.songIds.length}`}</span>
@@ -372,33 +378,42 @@ function renderLivePlaylistRoom(room) {
         : '<div class="live-room-empty">មិនទាន់មានបទក្នុងបញ្ជីទេ</div>';
 
     const editorTools = isLivePlaylistEditor()
-        ? `<section class="live-room-source-picker" aria-labelledby="livePlaylistSourcesTitle">
-            <h4 id="livePlaylistSourcesTitle">ជ្រើសរើសបទសម្រាប់ Live</h4>
-            <div class="live-playlist-import">
-                <label class="live-song-search-label" for="liveExistingPlaylistSelect">ជម្រើសទី១៖ ជ្រើសពី Playlist ដែលមានស្រាប់</label>
-                <select id="liveExistingPlaylistSelect" class="live-playlist-source-select" ${!isLivePlaylistSourcesReady() || getLivePlaylistSourceNames().length === 0 ? 'disabled' : ''}>
-                    ${getLivePlaylistSourceOptions()}
-                </select>
-                <p class="live-source-warning">ការជ្រើស Playlist នឹងជំនួសបទក្នុងបញ្ជី Live បច្ចុប្បន្ន។</p>
-                <button class="live-action-button primary" type="button" data-live-action="replace-from-playlist" ${!isLivePlaylistSourcesReady() || getLivePlaylistSourceNames().length === 0 ? 'disabled' : ''}>
-                    <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i> ជ្រើស Playlist និងជំនួសបញ្ជី Live
-                </button>
+        ? `<details class="live-room-source-picker" data-live-source-tools${livePlaylistSourceToolsOpen ? ' open' : ''}>
+            <summary>
+                <span><i class="fa-solid fa-plus" aria-hidden="true"></i> បន្ថែម ឬកែសម្រួលបទ</span>
+                <i class="fa-solid fa-chevron-down live-disclosure-icon" aria-hidden="true"></i>
+            </summary>
+            <div class="live-room-source-content">
+                <div class="live-playlist-import">
+                    <label class="live-song-search-label" for="liveExistingPlaylistSelect">ជ្រើសពី Playlist ដែលមានស្រាប់</label>
+                    <select id="liveExistingPlaylistSelect" class="live-playlist-source-select" ${!isLivePlaylistSourcesReady() || getLivePlaylistSourceNames().length === 0 ? 'disabled' : ''}>
+                        ${getLivePlaylistSourceOptions()}
+                    </select>
+                    <p class="live-source-warning">ការជ្រើស Playlist នឹងជំនួសបទក្នុងបញ្ជី Live បច្ចុប្បន្ន។</p>
+                    <button class="live-action-button primary" type="button" data-live-action="replace-from-playlist" ${!isLivePlaylistSourcesReady() || getLivePlaylistSourceNames().length === 0 ? 'disabled' : ''}>
+                        <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i> ជ្រើស Playlist
+                    </button>
+                </div>
+                <form class="live-room-song-search" data-live-song-search-form>
+                    <h4>ឬបន្ថែមបទម្តងមួយ</h4>
+                    <label class="live-song-search-label" for="livePlaylistSongSearch">ស្វែងរកបទ</label>
+                    <input class="live-song-search-input" id="livePlaylistSongSearch" type="search" data-live-song-search autocomplete="off" placeholder="ស្វែងរកបទដើម្បីបន្ថែម" value="${escapeHtml(livePlaylistSongSearchQuery)}">
+                    <div class="live-room-song-list" id="livePlaylistSongSearchResults"></div>
+                </form>
             </div>
-            <form class="live-room-song-search" data-live-song-search-form>
-                <h4>ជម្រើសទី២៖ បន្ថែមបទម្តងមួយពីចម្រៀងទាំងអស់</h4>
-                <label class="live-song-search-label" for="livePlaylistSongSearch">ស្វែងរកបទដើម្បីបន្ថែម</label>
-                <input class="live-song-search-input" id="livePlaylistSongSearch" type="search" data-live-song-search autocomplete="off" placeholder="ស្វែងរកបទដើម្បីបន្ថែម" value="${escapeHtml(livePlaylistSongSearchQuery)}">
-                <div class="live-room-song-list" id="livePlaylistSongSearchResults"></div>
-            </form>
-        </section>`
+        </details>`
         : '';
 
     content.innerHTML = `<section class="live-room-panel">
-        <div class="live-room-toolbar">
-            <button class="live-action-button" type="button" data-live-action="back-to-rooms"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> ត្រឡប់ទៅបញ្ជី Live Playlist</button>
-            ${isLivePlaylistEditor() ? '<button class="live-action-button primary" type="button" data-live-action="open-fullscreen"><i class="fa-solid fa-expand" aria-hidden="true"></i> បើក Full Screen</button>' : ''}
-            ${isLivePlaylistEditor() ? '<button class="live-action-button danger" type="button" data-live-action="end-room"><i class="fa-solid fa-stop" aria-hidden="true"></i> បញ្ចប់ Live Playlist</button>' : ''}
-        </div>
+        ${isLivePlaylistEditor() ? `<div class="live-room-toolbar">
+            ${room.songIds.length ? '<button class="live-action-button primary" type="button" data-live-action="open-fullscreen"><i class="fa-solid fa-expand" aria-hidden="true"></i> បើក Full Screen</button>' : ''}
+            <details class="live-room-more-actions" data-live-more-actions${livePlaylistMoreActionsOpen ? ' open' : ''}>
+                <summary class="live-action-button" aria-label="មុខងារបន្ថែម" title="មុខងារបន្ថែម"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></summary>
+                <div class="live-room-more-menu">
+                    <button class="live-action-button danger" type="button" data-live-action="end-room"><i class="fa-solid fa-stop" aria-hidden="true"></i> បញ្ចប់ Live Playlist</button>
+                </div>
+            </details>
+        </div>` : ''}
         <div class="live-room-panel-heading">
             <h3>${escapeHtml(room.name)}</h3>
             <span id="liveRoomPresenceStatus" class="live-room-presence" role="status"></span>
@@ -761,9 +776,19 @@ function returnToLivePlaylistList() {
     livePlaylistCurrentRoom = null;
     livePlaylistOpenViewerOnJoin = false;
     livePlaylistSongSearchQuery = '';
+    livePlaylistSourceToolsOpen = false;
+    livePlaylistMoreActionsOpen = false;
     const createButton = document.getElementById('createLivePlaylistButton');
     if (createButton) createButton.hidden = !isLivePlaylistEditor();
     renderLivePlaylistList();
+}
+
+function handleLivePlaylistHeaderBack() {
+    if (livePlaylistCurrentRoomId && isLivePlaylistEditor()) {
+        returnToLivePlaylistList();
+        return;
+    }
+    switchTab('playlists');
 }
 
 function endLivePlaylistRoom() {

@@ -8,6 +8,10 @@ const appSource = fs.readFileSync(
     path.join(__dirname, '..', 'app.js'),
     'utf8'
 );
+const indexSource = fs.readFileSync(
+    path.join(__dirname, '..', 'index.html'),
+    'utf8'
+);
 function extractFunction(name) {
     const start = appSource.indexOf(`function ${name}(`);
     assert.notEqual(start, -1, `Could not find ${name}`);
@@ -41,6 +45,24 @@ function createRenderContext(playlists) {
     vm.runInContext(extractFunction('renderPlaylistsView'), context);
     return { context, grid, createButton };
 }
+
+test('Live is directly available from the home shortcuts instead of the Playlist header', () => {
+    const shortcutStart = indexSource.indexOf('<div class="home-quick-modern">');
+    const shortcutEnd = indexSource.indexOf(
+        '<section class="home-section-modern christmas-featured-section"',
+        shortcutStart
+    );
+    const shortcuts = indexSource.slice(shortcutStart, shortcutEnd);
+    const css = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
+
+    assert.notEqual(shortcutStart, -1);
+    assert.notEqual(shortcutEnd, -1);
+    assert.equal((shortcuts.match(/class="quick-btn-modern"/g) || []).length, 5);
+    assert.match(shortcuts, /onclick="switchTab\('livePlaylists'\)"/);
+    assert.doesNotMatch(indexSource, /class="playlist-live-button"/);
+    assert.doesNotMatch(indexSource, /class="live-playlist-modal-link"/);
+    assert.match(css, /\.home-quick-modern\s*\{[^}]*repeat\(5,/);
+});
 
 test('empty Playlist view offers creation and hides the corner button', () => {
     const { context, grid, createButton } = createRenderContext({ Favorite: [] });

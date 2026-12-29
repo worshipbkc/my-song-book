@@ -1,4 +1,4 @@
-const CACHE_NAME = 'worship-app-v88';
+const CACHE_NAME = 'worship-app-v91';
 
 const PRECACHE_ASSETS = [
   './index.html',
