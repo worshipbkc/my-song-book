@@ -190,6 +190,7 @@ test('PDF preflight counts lyric pages without rendering them', async () => {
             return 'data:image/jpeg;base64,';
         }
     });
+
     context.window.setTimeout = callback => setTimeout(callback, 0);
     context.safeImageUrl = imageUrl => imageUrl || '';
 
@@ -221,4 +222,140 @@ test('PDF preflight counts lyric pages without rendering them', async () => {
         context.window.setTimeout = originalSetTimeout;
         context.safeImageUrl = originalSafeImageUrl;
     }
+});
+
+test('PDF sharing completes through page counting, rendering, and download', async () => {
+    const originals = {
+        createElement: context.document.createElement,
+        body: context.document.body,
+        fonts: context.document.fonts,
+        jspdf: context.window.jspdf,
+        setTimeout: context.window.setTimeout,
+        navigator: context.navigator,
+        url: context.URL,
+        blob: context.Blob,
+        file: context.File,
+        image: context.Image,
+        safeImageUrl: context.safeImageUrl,
+        showToast: context.showToast,
+        currentFilterType: context.currentFilterType,
+        playlists: context.playlists,
+        songsList: context.songsList
+    };
+    let addedImages = 0;
+    let downloadedFile = false;
+    const toastMessages = [];
+    const canvasContext = {
+        fillRect() {},
+        createLinearGradient() {
+            return { addColorStop() {} };
+        },
+        save() {},
+        beginPath() {},
+        arc() {},
+        clip() {},
+        stroke() {},
+        moveTo() {},
+        lineTo() {},
+        ellipse() {},
+        fill() {},
+        closePath() {},
+        restore() {},
+        drawImage() {},
+        measureText(text) {
+            return { width: Array.from(String(text)).length * 10 };
+        },
+        fillText() {}
+    };
+    class FakePdf {
+        setDisplayMode() {}
+        setProperties() {}
+        addPage() {}
+        addImage() {
+            addedImages++;
+        }
+        output() {
+            return new Blob(['pdf'], { type: 'application/pdf' });
+        }
+    }
+    class FakeImage {
+        constructor() {
+            this.width = 1080;
+            this.height = 1527;
+        }
+        set src(value) {
+            this._src = value;
+            queueMicrotask(() => this.onload());
+        }
+    }
+
+    context.document.createElement = tag => {
+        if (tag === 'canvas') {
+            return {
+                width: 0,
+                height: 0,
+                getContext: () => canvasContext,
+                toDataURL: () => 'data:image/jpeg;base64,'
+            };
+        }
+        return {
+            click() {
+                downloadedFile = true;
+            }
+        };
+    };
+    context.document.body = { appendChild() {}, removeChild() {} };
+    context.document.fonts = { ready: Promise.resolve() };
+    context.window.jspdf = { jsPDF: FakePdf };
+    context.window.setTimeout = (callback, delay) => {
+        if (delay === 0) queueMicrotask(callback);
+        return 0;
+    };
+    context.navigator = { canShare: () => false };
+    context.URL = { createObjectURL: () => 'blob:pdf', revokeObjectURL() {} };
+    context.Blob = Blob;
+    context.File = class FakeFile {
+        constructor(parts, name, options) {
+            this.parts = parts;
+            this.name = name;
+            this.type = options.type;
+        }
+    };
+    context.Image = FakeImage;
+    context.safeImageUrl = imageUrl => imageUrl || '';
+    context.showToast = message => toastMessages.push(message);
+    context.currentFilterType = 'PLAYLIST';
+    context.playlists = { '27-12-26': ['song-1'] };
+    context.songsList = [{
+        id: 'song-1',
+        title: 'Test song',
+        artist: 'Test artist',
+        songKey: 'C',
+        lyrics: 'សរសើរព្រះ'
+    }];
+
+    try {
+        await vm.runInContext("sharePlaylistAsPDF('27-12-26')", context);
+    } finally {
+        context.document.createElement = originals.createElement;
+        context.document.body = originals.body;
+        context.document.fonts = originals.fonts;
+        context.window.jspdf = originals.jspdf;
+        context.window.setTimeout = originals.setTimeout;
+        context.navigator = originals.navigator;
+        context.URL = originals.url;
+        context.Blob = originals.blob;
+        context.File = originals.file;
+        context.Image = originals.image;
+        context.safeImageUrl = originals.safeImageUrl;
+        context.showToast = originals.showToast;
+        context.currentFilterType = originals.currentFilterType;
+        context.playlists = originals.playlists;
+        context.songsList = originals.songsList;
+    }
+
+    assert.equal(addedImages, 3);
+    assert.equal(downloadedFile, true);
+    assert.ok(toastMessages.some(message => message.includes('បានទាញយកជា PDF')));
+    assert.equal(vm.runInContext('isPlaylistPdfGenerationInProgress', context), false);
 });
