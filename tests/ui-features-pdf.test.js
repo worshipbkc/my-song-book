@@ -104,13 +104,10 @@ test('PDF headers place the church and app title on opposite sides without the a
     assert.equal(drawnText[1].color, '#64748b');
     assert.doesNotMatch(drawnText[1].text, /Playlist|App/);
     assert.equal(headerBackgrounds[0].color, '#f1f5f9');
-    assert.ok(headerBackgrounds[0].width < 1080);
-    assert.ok(headerBackgrounds[0].x > 0);
-    assert.ok(headerBackgrounds[0].x + headerBackgrounds[0].width < 1080);
-    assert.equal(
-        headerBackgrounds[0].x + headerBackgrounds[0].width / 2,
-        540
-    );
+    assert.equal(headerBackgrounds[0].x, 0);
+    assert.equal(headerBackgrounds[0].width, 1080);
+    assert.equal(drawnText[0].x, 54);
+    assert.equal(drawnText[1].x, 1026);
     assert.equal(drawnText[2].text, '📅 Playlist: 27-12-26  |  App ចម្រៀងសរសើរដំកើងព្រះ');
     assert.equal(drawnText[3].text, '27-12-26');
     assert.equal(drawnText[3].align, 'left');
@@ -166,4 +163,62 @@ test('PDF cover and contents pages omit the song-page header', () => {
     assert.equal(headerCalls.length, 0);
     assert.ok(drawnText.some(item => item.text === 'មាតិកាបទចម្រៀង'));
     assert.ok(drawnText.some(item => item.text === '27-12-26'));
+});
+
+test('PDF preflight counts lyric pages without rendering them', async () => {
+    let renderedPageCount = 0;
+    const canvasContext = {
+        fillRect() {},
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        stroke() {},
+        fillText() {},
+        measureText(text) {
+            return { width: Array.from(String(text)).length * 10 };
+        }
+    };
+    const originalCreateElement = context.document.createElement;
+    const originalSetTimeout = context.window.setTimeout;
+    const originalSafeImageUrl = context.safeImageUrl;
+    context.document.createElement = () => ({
+        width: 0,
+        height: 0,
+        getContext: () => canvasContext,
+        toDataURL() {
+            renderedPageCount++;
+            return 'data:image/jpeg;base64,';
+        }
+    });
+    context.window.setTimeout = callback => setTimeout(callback, 0);
+    context.safeImageUrl = imageUrl => imageUrl || '';
+
+    const song = {
+        id: 'long-song',
+        title: 'Long song',
+        artist: 'Test artist',
+        songKey: 'C',
+        lyrics: Array.from({ length: 120 }, (_, index) => `Lyric line ${index + 1}`).join('\n')
+    };
+    const songSource = JSON.stringify(song);
+
+    try {
+        const pageCount = await vm.runInContext(
+            `getSongPdfPageCount(${songSource}, '27-12-26', 'musician')`,
+            context
+        );
+        assert.ok(pageCount > 1);
+        assert.equal(renderedPageCount, 0);
+
+        const pages = await vm.runInContext(
+            `generateLyricsImages(${songSource}, 'musician', '27-12-26', { forPdf: true })`,
+            context
+        );
+        assert.equal(pages.length, pageCount);
+        assert.equal(renderedPageCount, pageCount);
+    } finally {
+        context.document.createElement = originalCreateElement;
+        context.window.setTimeout = originalSetTimeout;
+        context.safeImageUrl = originalSafeImageUrl;
+    }
 });
