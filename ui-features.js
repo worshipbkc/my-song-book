@@ -216,7 +216,10 @@ async function generateLyricsImages(song, mode, playlistName, options = {}) {
     maxHeaderWidth = Math.max(maxHeaderWidth, ctx.measureText(songMeta).width);
     if (playlistName) {
         ctx.font = 'bold 18px "Kantumruy Pro", sans-serif';
-        maxHeaderWidth = Math.max(maxHeaderWidth, ctx.measureText(`📅 Playlist: ${playlistName}  |  App ចម្រៀងសរសើរដំកើងព្រះ`).width);
+        const headerText = options.forPdf
+            ? '🎶 ក្រុមជំនុំរស្មីវិជ្ជាថ្មី 🎶'
+            : `📅 Playlist: ${playlistName}  |  App ចម្រៀងសរសើរដំកើងព្រះ`;
+        maxHeaderWidth = Math.max(maxHeaderWidth, ctx.measureText(headerText).width);
     }
 
     const bodyWidth = isTwoCol ? width / 2 - 100 : width - 120;
@@ -278,13 +281,7 @@ async function generateLyricsImages(song, mode, playlistName, options = {}) {
         ctx.fillRect(0, 0, width, pageHeight);
 
         if (playlistName) {
-            ctx.fillStyle = isDark ? '#1e293b' : '#f1f5f9';
-            ctx.fillRect(0, 0, width, 40 * fontScale);
-            ctx.fillStyle = metaColor;
-            ctx.font = `bold ${18 * fontScale}px "Kantumruy Pro", sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.fillText(`📅 Playlist: ${playlistName}  |  App ចម្រៀងសរសើរដំកើងព្រះ`, width / 2, 26 * fontScale);
-            ctx.textAlign = 'left';
+            drawPlaylistShareHeader(ctx, width, 40 * fontScale, mode, playlistName, options.forPdf);
         }
 
         ctx.fillStyle = titleColor;
@@ -342,7 +339,7 @@ async function generateLyricsImages(song, mode, playlistName, options = {}) {
     return pageImages;
 }
 
-function processExistingImage(imageUrl, mode, playlistName, songData) {
+function processExistingImage(imageUrl, mode, playlistName, songData, options = {}) {
     return new Promise((resolve) => {
         const safeUrl = safeImageUrl(imageUrl);
         if (!safeUrl) {
@@ -357,9 +354,7 @@ function processExistingImage(imageUrl, mode, playlistName, songData) {
             
             const isDark = (mode === 'dark');
             const bgColor = isDark ? '#0f172a' : '#ffffff';
-            const metaColor = isDark ? '#94a3b8' : '#64748b';
             
-            // កំណត់ចន្លោះខាងលើ៖ បើមាន Playlist ទុក 50px សម្រាប់របារឈ្មោះ បើគ្មានទុក 0
             const topOffset = playlistName ? 50 : 0;
             
             canvas.width = img.width;
@@ -377,15 +372,8 @@ function processExistingImage(imageUrl, mode, playlistName, songData) {
                 ctx.drawImage(img, 0, topOffset);
             }
             
-            // គូរតែរបារបង្ហាញឈ្មោះ Playlist ខាងលើគេ (ប្រសិនបើមានបញ្ជូនមក)
             if (playlistName) {
-                ctx.fillStyle = isDark ? '#1e293b' : '#f1f5f9';
-                ctx.fillRect(0, 0, canvas.width, 50);
-                ctx.fillStyle = metaColor;
-                ctx.font = 'bold 22px "Kantumruy Pro", sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText(`📅 Playlist: ${playlistName}  |  App ចម្រៀងសរសើរដំកើងព្រះ`, canvas.width/2, 32);
-                ctx.textAlign = 'left';
+                drawPlaylistShareHeader(ctx, canvas.width, 50, mode, playlistName, options.forPdf);
             }
             
             // លុបកូដគូរចំណងជើងបទចម្រៀងចេញ ដើម្បីកុំឱ្យជាន់គ្នានឹងរូបភាពដែលមានស្រាប់
@@ -407,11 +395,12 @@ async function getSongImages(song, playlistName, options = {}) {
 
     if (hasLyrics && (!imageUrl || shouldReflowLyrics)) {
         return generateLyricsImages(song, currentShareMode, playlistName, {
-            showLocalPageNumbers: !options.forPdf
+            showLocalPageNumbers: !options.forPdf,
+            forPdf: options.forPdf
         });
     }
     if (imageUrl) {
-        const image = await processExistingImage(imageUrl, currentShareMode, playlistName, song);
+        const image = await processExistingImage(imageUrl, currentShareMode, playlistName, song, options);
         return image ? [image] : [];
     }
     return [];
@@ -502,6 +491,25 @@ function getPlaylistPdfColors(mode) {
         primary: isDark ? '#60a5fa' : '#2563eb',
         divider: isDark ? '#334155' : '#dbe3ef'
     };
+}
+
+function drawPlaylistShareHeader(ctx, width, height, mode, playlistName, forPdf = false) {
+    if (!playlistName) return;
+
+    const colors = getPlaylistPdfColors(mode);
+    const headerText = forPdf
+        ? '🎶 ក្រុមជំនុំរស្មីវិជ្ជាថ្មី 🎶'
+        : `📅 Playlist: ${playlistName}  |  App ចម្រៀងសរសើរដំកើងព្រះ`;
+
+    ctx.fillStyle = forPdf
+        ? (mode === 'dark' ? '#1e3a8a' : colors.primary)
+        : colors.surface;
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = forPdf ? '#ffffff' : colors.muted;
+    ctx.font = `bold ${height * 0.45}px "Kantumruy Pro", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(headerText, width / 2, height * 0.68, width - 24);
+    ctx.textAlign = 'left';
 }
 
 function wrapCanvasText(ctx, text, maxWidth) {
@@ -675,7 +683,7 @@ function createPlaylistPdfCoverPage(playlistName, songCount, mode, pageSize, tot
     ctx.textAlign = 'center';
     ctx.fillStyle = colors.primary;
     ctx.font = 'bold 36px "Kantumruy Pro", sans-serif';
-    ctx.fillText('ចម្រៀងសរសើរដំកើងព្រះ', width / 2, height * 0.25, width - 120);
+    ctx.fillText('🎶 ក្រុមជំនុំរស្មីវិជ្ជាថ្មី 🎶', width / 2, height * 0.25, width - 120);
 
     ctx.fillStyle = colors.muted;
     ctx.font = '24px "Kantumruy Pro", sans-serif';
@@ -734,13 +742,10 @@ function createPlaylistPdfContentsPage(playlistName, entries, pageIndex, pageCou
     ctx.fillStyle = colors.background;
     ctx.fillRect(0, 0, width, height);
 
+    drawPlaylistShareHeader(ctx, width, 56, mode, playlistName, true);
     ctx.fillStyle = colors.primary;
     ctx.font = 'bold 42px "Kantumruy Pro", sans-serif';
-    ctx.fillText('មាតិកាបទចម្រៀង', 56, 92, width - 112);
-
-    ctx.fillStyle = colors.muted;
-    ctx.font = '24px "Kantumruy Pro", sans-serif';
-    ctx.fillText(playlistName, 56, 136, width - 112);
+    ctx.fillText('មាតិកាបទចម្រៀង', 56, 126, width - 112);
 
     ctx.strokeStyle = colors.divider;
     ctx.lineWidth = 2;

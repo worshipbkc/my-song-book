@@ -63,3 +63,36 @@ test('Khmer title text is placed before English and numeric text', () => {
 
     assert.deepEqual(Array.from(parts), ['ចម្រៀងសរសើរ', 'Christmas 20/12/2026']);
 });
+
+test('PDF pages show the church name in the header and the playlist name in the footer', () => {
+    const drawnText = [];
+    context.pdfDrawingContext = {
+        fillRect() {},
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        stroke() {},
+        fillText(text, x, y) {
+            drawnText.push({ text, x, y, align: this.textAlign });
+        }
+    };
+
+    vm.runInContext(`
+        drawPlaylistShareHeader(pdfDrawingContext, 1080, 56, 'musician', '27-12-26', true);
+        drawPlaylistShareHeader(pdfDrawingContext, 1080, 56, 'musician', '27-12-26');
+        drawPlaylistPdfFooter(
+            pdfDrawingContext,
+            { width: 1080, height: 1527 },
+            getPlaylistPdfColors('musician'),
+            2,
+            5,
+            '27-12-26'
+        );
+    `, context);
+
+    assert.equal(drawnText[0].text, '🎶 ក្រុមជំនុំរស្មីវិជ្ជាថ្មី 🎶');
+    assert.equal(drawnText[0].align, 'center');
+    assert.match(drawnText[1].text, /^📅 Playlist:/);
+    assert.equal(drawnText[2].text, '27-12-26');
+    assert.equal(drawnText[2].align, 'left');
+});
