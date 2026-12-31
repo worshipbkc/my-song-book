@@ -147,7 +147,7 @@ function resetLivePlaylistCreateDraft() {
     livePlaylistCreateSearchQuery = '';
 }
 
-function refreshLivePlaylistSourceData() {
+function refreshLivePlaylistSourceData(changedSongIds = null, changedImageSongIds = []) {
     const view = document.getElementById('viewLivePlaylists');
     if (!view || !view.classList.contains('active')) return;
     if (livePlaylistOpenViewerOnJoin && livePlaylistCurrentRoom) {
@@ -157,11 +157,30 @@ function refreshLivePlaylistSourceData() {
         return;
     }
     if (livePlaylistViewerActive && livePlaylistCurrentRoom) {
-        syncLivePlaylistFullscreen(livePlaylistCurrentRoom, livePlaylistCurrentRoom, true);
+        const currentSongId = livePlaylistCurrentRoom.currentSongId;
+        if (changedSongIds === null || changedSongIds.includes(currentSongId)) {
+            syncLivePlaylistFullscreen(livePlaylistCurrentRoom, livePlaylistCurrentRoom, true);
+        } else if (changedImageSongIds.includes(currentSongId)) {
+            syncLivePlaylistFullscreen(livePlaylistCurrentRoom, livePlaylistCurrentRoom, true, false);
+        }
         return;
     }
-    if (livePlaylistCurrentRoom) renderLivePlaylistRoom(livePlaylistCurrentRoom);
-    else renderLivePlaylistList();
+    if (livePlaylistCurrentRoom) {
+        if (changedSongIds === null) {
+            renderLivePlaylistRoom(livePlaylistCurrentRoom);
+            return;
+        }
+        const currentSongId = livePlaylistCurrentRoom.currentSongId;
+        if (changedImageSongIds.includes(currentSongId)) {
+            updateLivePlaylistRoomInPlace(livePlaylistCurrentRoom);
+            return;
+        }
+        if (changedSongIds.some(songId => livePlaylistCurrentRoom.songIds.includes(songId))) {
+            renderLivePlaylistRoom(livePlaylistCurrentRoom);
+        }
+    } else if (changedSongIds === null || changedSongIds.length > 0) {
+        renderLivePlaylistList();
+    }
 }
 
 function getLivePlaylistRoomCollection() {
@@ -356,49 +375,49 @@ function updateLivePlaylistRoomInPlace(room) {
     }
 
     const currentSongId = room.currentSongId || '';
+    const song = getLivePlaylistSong(currentSongId);
+    const slide = panel.querySelector('.live-shared-slide');
+    const title = slide && slide.querySelector('.live-slide-title');
+    const counter = slide && slide.querySelector('.live-slide-controls > span');
+    if (title) title.textContent = song ? song.title || 'មិនស្គាល់' : 'មិនទាន់មានបទក្នុងបញ្ជីទេ';
+    if (counter) {
+        const index = room.songIds.indexOf(currentSongId);
+        counter.textContent = `${song ? index + 1 : 0} / ${room.songIds.length}`;
+    }
     if (panel.dataset.liveCurrentSongId !== currentSongId) {
-        const song = getLivePlaylistSong(currentSongId);
-        const slide = panel.querySelector('.live-shared-slide');
-        const title = slide && slide.querySelector('.live-slide-title');
-        const counter = slide && slide.querySelector('.live-slide-controls > span');
-        if (title) title.textContent = song ? song.title || 'មិនស្គាល់' : 'មិនទាន់មានបទក្នុងបញ្ជីទេ';
-        if (counter) {
-            const index = room.songIds.indexOf(currentSongId);
-            counter.textContent = `${song ? index + 1 : 0} / ${room.songIds.length}`;
-        }
         panel.querySelectorAll('[data-live-queue-song-id]').forEach(item => {
             item.classList.toggle('current', item.dataset.liveQueueSongId === currentSongId);
         });
-
-        if (slide) {
-            const imageSlot = slide.querySelector('[data-live-shared-image], .live-room-empty');
-            const imageUrl = song ? safeImageUrl(song.imageUrl) : '';
-            if (imageUrl && imageSlot && imageSlot.matches('img')) {
-                if (imageSlot.dataset.liveImageUrl !== imageUrl) {
-                    transitionLiveSongImage(imageSlot, imageUrl, () => {
-                        imageSlot.dataset.liveImageUrl = imageUrl;
-                        imageSlot.alt = song.title || 'រូបភាពបទចម្រៀង';
-                        imageSlot.src = imageUrl;
-                    });
-                }
-            } else if (imageUrl) {
-                const image = document.createElement('img');
-                image.className = 'live-shared-image live-song-image-enter';
-                image.dataset.liveSharedImage = '';
-                image.dataset.liveImageUrl = imageUrl;
-                image.alt = song.title || 'រូបភាពបទចម្រៀង';
-                image.draggable = false;
-                image.src = imageUrl;
-                if (imageSlot) imageSlot.replaceWith(image);
-            } else {
-                const empty = document.createElement('div');
-                empty.className = 'live-room-empty';
-                empty.textContent = song ? 'បទនេះមិនមានរូបភាពទេ' : 'បន្ថែមបទដើម្បីចាប់ផ្តើម Live';
-                if (imageSlot) imageSlot.replaceWith(empty);
-            }
-        }
-        panel.dataset.liveCurrentSongId = currentSongId;
     }
+
+    if (slide) {
+        const imageSlot = slide.querySelector('[data-live-shared-image], .live-room-empty');
+        const imageUrl = song ? safeImageUrl(song.imageUrl) : '';
+        if (imageUrl && imageSlot && imageSlot.matches('img')) {
+            if (imageSlot.dataset.liveImageUrl !== imageUrl) {
+                transitionLiveSongImage(imageSlot, imageUrl, () => {
+                    imageSlot.dataset.liveImageUrl = imageUrl;
+                    imageSlot.alt = song.title || 'រូបភាពបទចម្រៀង';
+                    imageSlot.src = imageUrl;
+                });
+            }
+        } else if (imageUrl) {
+            const image = document.createElement('img');
+            image.className = 'live-shared-image live-song-image-enter';
+            image.dataset.liveSharedImage = '';
+            image.dataset.liveImageUrl = imageUrl;
+            image.alt = song.title || 'រូបភាពបទចម្រៀង';
+            image.draggable = false;
+            image.src = imageUrl;
+            if (imageSlot) imageSlot.replaceWith(image);
+        } else if (!imageUrl && imageSlot && imageSlot.matches('img')) {
+            const empty = document.createElement('div');
+            empty.className = 'live-room-empty';
+            empty.textContent = song ? 'បទនេះមិនមានរូបភាពទេ' : 'បន្ថែមបទដើម្បីចាប់ផ្តើម Live';
+            imageSlot.replaceWith(empty);
+        }
+    }
+    panel.dataset.liveCurrentSongId = currentSongId;
 
     updateLivePlaylistPresenceLabel();
     return true;
@@ -905,6 +924,45 @@ async function importExistingPlaylistIntoLive() {
     );
 }
 
+function renderLivePlaylistFullscreenContent(song = currentFilteredSongs[currentFullscreenIndex]) {
+    if (!song) return;
+    const modal = document.getElementById('fullScreenModal');
+    const title = document.getElementById('fullScreenTitle');
+    const counter = document.getElementById('pageCounter');
+    const image = document.getElementById('fullScreenImg');
+    const lyrics = document.getElementById('fullScreenLyrics');
+    const transpose = document.getElementById('transposeControls');
+    const toolsButton = document.getElementById('toolbarToolsBtn');
+    const autoScrollButton = document.getElementById('autoScrollToggleBtn');
+    const autoScrollPanel = document.getElementById('autoScrollSpeedPanel');
+    const metronomePanel = document.getElementById('metronomePanel');
+
+    if (typeof isMetronomePlaying !== 'undefined' &&
+        isMetronomePlaying &&
+        typeof toggleMetronomePlay === 'function') {
+        toggleMetronomePlay();
+    }
+    if (modal) modal.classList.remove('lyrics-mode');
+    if (title) title.textContent = song.title || 'រូបភាព';
+    if (counter) counter.textContent = `${currentFullscreenIndex + 1} / ${currentFilteredSongs.length}`;
+    if (image) {
+        image.style.display = 'block';
+        image.src = safeImageUrl(song.imageUrl) || 'https://via.placeholder.com/300x400?text=No+Image';
+        image.alt = song.title || 'រូបភាពបទចម្រៀង';
+    }
+    if (lyrics) lyrics.style.display = 'none';
+    if (transpose) {
+        transpose.style.display = 'none';
+        transpose.classList.remove('show-tools');
+    }
+    if (toolsButton) toolsButton.style.display = 'none';
+    if (autoScrollButton) autoScrollButton.style.display = 'none';
+    if (autoScrollPanel) autoScrollPanel.style.display = 'none';
+    if (metronomePanel) metronomePanel.style.display = 'none';
+    currentRotation = 0;
+    resetZoomState();
+}
+
 function openLivePlaylistFullscreen(room) {
     if (!room || !Array.isArray(room.songIds) || room.songIds.length === 0) {
         livePlaylistOpenViewerOnJoin = false;
@@ -943,7 +1001,7 @@ function openLivePlaylistFullscreen(room) {
     return true;
 }
 
-function syncLivePlaylistFullscreen(room, previousRoom = null, forceRefresh = false) {
+function syncLivePlaylistFullscreen(room, previousRoom = null, forceRefresh = false, refreshSongContent = true) {
     if (!livePlaylistViewerActive) return false;
 
     const liveSongs = room.songIds.map(getLivePlaylistSong).filter(Boolean);
@@ -966,7 +1024,22 @@ function syncLivePlaylistFullscreen(room, previousRoom = null, forceRefresh = fa
         modal.classList.toggle('live-shared-viewer-readonly', !isLivePlaylistEditor());
     }
     if (modal && modal.classList.contains('active')) {
-        if (forceRefresh || songChanged) {
+        if (forceRefresh && !refreshSongContent) {
+            const song = liveSongs[currentSongIndex];
+            const imageUrl = song && !(song.lyrics && song.lyrics.length > 5)
+                ? safeImageUrl(song.imageUrl)
+                : '';
+            const image = document.getElementById('fullScreenImg');
+            const displayedImageUrl = imageUrl || 'https://via.placeholder.com/300x400?text=No+Image';
+            if (image && image.src !== displayedImageUrl) {
+                transitionLiveSongImage(image, displayedImageUrl, () => {
+                    image.src = displayedImageUrl;
+                    image.alt = song.title || 'រូបភាពបទចម្រៀង';
+                });
+            }
+            const title = document.getElementById('fullScreenTitle');
+            if (title) title.textContent = song.title || 'រូបភាព';
+        } else if (forceRefresh || songChanged) {
             const song = liveSongs[currentSongIndex];
             const imageUrl = song && !(song.lyrics && song.lyrics.length > 5)
                 ? safeImageUrl(song.imageUrl)

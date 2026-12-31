@@ -355,6 +355,145 @@ test('fullscreen follows shared song changes without refreshing on heartbeat-onl
     assert.equal(contentRefreshCount, 1);
 });
 
+test('fullscreen image-only updates preload the new cover without rebuilding viewer content', () => {
+    const classes = new Set(['active']);
+    const modal = {
+        classList: {
+            contains: name => classes.has(name),
+            toggle(name, enabled) {
+                if (enabled) classes.add(name);
+                else classes.delete(name);
+            }
+        }
+    };
+    const image = { src: 'https://example.test/old.jpg', alt: 'Song' };
+    const title = { textContent: '' };
+    const songs = [{ id: 'song-a', title: 'Updated Song', imageUrl: 'https://example.test/new.jpg' }];
+    const room = { songIds: ['song-a'], currentSongId: 'song-a' };
+    let transitionUrl = null;
+    let contentRefreshCount = 0;
+    const context = vm.createContext({
+        livePlaylistViewerActive: true,
+        currentFilteredSongs: [],
+        currentFullscreenIndex: 0,
+        isLivePlaylistEditor: () => false,
+        getLivePlaylistSong: id => songs.find(song => song.id === id),
+        safeImageUrl: url => url || '',
+        transitionLiveSongImage: (target, url, update) => {
+            transitionUrl = url;
+            update();
+        },
+        updateFullScreenContent: () => { contentRefreshCount++; },
+        document: {
+            getElementById(id) {
+                if (id === 'fullScreenModal') return modal;
+                if (id === 'fullScreenImg') return image;
+                if (id === 'fullScreenTitle') return title;
+                return null;
+            }
+        },
+        roomFixture: room
+    });
+    vm.runInContext(extractFunction('syncLivePlaylistFullscreen'), context);
+
+    vm.runInContext('syncLivePlaylistFullscreen(roomFixture, roomFixture, true, false)', context);
+
+    assert.equal(transitionUrl, 'https://example.test/new.jpg');
+    assert.equal(image.src, 'https://example.test/new.jpg');
+    assert.equal(title.textContent, 'Updated Song');
+    assert.equal(contentRefreshCount, 0);
+});
+
+test('Live fullscreen displays cover images only and stops the metronome', () => {
+    const classes = new Set(['lyrics-mode']);
+    const modal = {
+        classList: {
+            remove(name) { classes.delete(name); }
+        }
+    };
+    const image = { style: {}, src: '', alt: '' };
+    const lyrics = { style: { display: 'block' } };
+    const transpose = {
+        style: {},
+        classList: { remove() {} }
+    };
+    const toolsButton = { style: {} };
+    const autoScrollButton = { style: {} };
+    const autoScrollPanel = { style: {} };
+    const metronomePanel = { style: {} };
+    const elements = {
+        fullScreenModal: modal,
+        fullScreenTitle: { textContent: '' },
+        pageCounter: { textContent: '' },
+        fullScreenImg: image,
+        fullScreenLyrics: lyrics,
+        transposeControls: transpose,
+        toolbarToolsBtn: toolsButton,
+        autoScrollToggleBtn: autoScrollButton,
+        autoScrollSpeedPanel: autoScrollPanel,
+        metronomePanel
+    };
+    let metronomeStopped = false;
+    let zoomReset = false;
+    const context = vm.createContext({
+        currentFilteredSongs: [{ id: 'song-a' }, { id: 'song-b' }],
+        currentFullscreenIndex: 1,
+        currentRotation: 15,
+        isMetronomePlaying: true,
+        toggleMetronomePlay: () => { metronomeStopped = true; },
+        safeImageUrl: value => value || '',
+        resetZoomState: () => { zoomReset = true; },
+        document: { getElementById: id => elements[id] || null },
+        songFixture: {
+            title: 'Song B',
+            imageUrl: 'https://example.test/song-b.jpg',
+            lyrics: 'Some lyrics that Live must not show'
+        }
+    });
+    vm.runInContext(extractFunction('renderLivePlaylistFullscreenContent'), context);
+
+    vm.runInContext('renderLivePlaylistFullscreenContent(songFixture)', context);
+
+    assert.equal(classes.has('lyrics-mode'), false);
+    assert.equal(image.style.display, 'block');
+    assert.equal(image.src, 'https://example.test/song-b.jpg');
+    assert.equal(lyrics.style.display, 'none');
+    assert.equal(transpose.style.display, 'none');
+    assert.equal(toolsButton.style.display, 'none');
+    assert.equal(autoScrollButton.style.display, 'none');
+    assert.equal(autoScrollPanel.style.display, 'none');
+    assert.equal(metronomePanel.style.display, 'none');
+    assert.equal(metronomeStopped, true);
+    assert.equal(zoomReset, true);
+});
+
+test('Live ignores image edits for songs outside the active room or current selection', () => {
+    const room = { songIds: ['current-song', 'queued-song'], currentSongId: 'current-song' };
+    let inPlaceUpdates = 0;
+    let roomRenders = 0;
+    let listRenders = 0;
+    const context = vm.createContext({
+        document: {
+            getElementById: () => ({ classList: { contains: () => true } })
+        },
+        livePlaylistOpenViewerOnJoin: false,
+        livePlaylistCurrentRoom: room,
+        livePlaylistViewerActive: false,
+        updateLivePlaylistRoomInPlace: () => { inPlaceUpdates++; },
+        renderLivePlaylistRoom: () => { roomRenders++; },
+        renderLivePlaylistList: () => { listRenders++; }
+    });
+    vm.runInContext(extractFunction('refreshLivePlaylistSourceData'), context);
+
+    vm.runInContext('refreshLivePlaylistSourceData([], ["unrelated-song"])', context);
+    vm.runInContext('refreshLivePlaylistSourceData([], ["queued-song"])', context);
+    vm.runInContext('refreshLivePlaylistSourceData([], ["current-song"])', context);
+
+    assert.equal(inPlaceUpdates, 1);
+    assert.equal(roomRenders, 0);
+    assert.equal(listRenders, 0);
+});
+
 test('Live room song changes update the current slide without rebuilding the panel', () => {
     const songA = { id: 'song-a', title: 'First', imageUrl: 'https://example.test/a.jpg' };
     const songB = { id: 'song-b', title: 'Second', imageUrl: 'https://example.test/b.jpg' };

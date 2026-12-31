@@ -87,8 +87,8 @@ let currentFilterValue = 'ALL';
 let songsReturnTab = null;
 let homeSearchScope = 'all';
 
-let selectedImageBase64 = '';
-let selectedEditImageBase64 = '';
+let selectedImageFile = '';
+let selectedEditImageFile = '';
 let batchImagesArray = [];
 let currentFilteredSongs = [];
 let currentFullscreenIndex = 0;
@@ -500,8 +500,8 @@ window.onload = async function() {
 };
 
 function setupDropZoneHandlers() {
-    setupSingleDropZone('dropZone', 'previewImg', 'previewContainer', (b64) => selectedImageBase64 = b64);
-    setupSingleDropZone('editDropZone', 'editPreviewImg', 'editPreviewContainer', (b64) => selectedEditImageBase64 = b64);
+    setupSingleDropZone('dropZone', 'previewImg', 'previewContainer', imageFile => selectedImageFile = imageFile);
+    setupSingleDropZone('editDropZone', 'editPreviewImg', 'editPreviewContainer', imageFile => selectedEditImageFile = imageFile);
 }
 
 function setupSingleDropZone(zoneId, imgElemId, containerId, callback) {
@@ -642,6 +642,10 @@ function listenToSongsChanges() {
         }
         songsLoadError = false;
         let hasNewChanges = false;
+        let hasSongCountChange = false;
+        const indexedDBChanges = [];
+        const changedSongIds = new Set();
+        const changedImageSongIds = new Set();
         snapshot.docChanges().forEach((change) => {
             const doc = change.doc;
             const data = doc.data();
@@ -656,14 +660,39 @@ function listenToSongsChanges() {
                 const idx = songsList.findIndex(s => s.id === doc.id);
                 if (idx === -1) {
                     songsList.unshift(songItem);
+                    indexedDBChanges.push({ type: 'put', song: songItem });
+                    changedSongIds.add(doc.id);
+                    hasSongCountChange = true;
                     hasNewChanges = true;
                 } else if (compareSongsByCreatedAtDescending(songsList[idx], songItem) !== 0) {
                     songsList[idx] = songItem;
+                    indexedDBChanges.push({ type: 'put', song: songItem });
                     hasNewChanges = true;
                 }
             }
-            else if (change.type === "modified") { const idx = songsList.findIndex(s => s.id === doc.id); if (idx !== -1) { songsList[idx] = songItem; hasNewChanges = true; } } 
-            else if (change.type === "removed") { const idx = songsList.findIndex(s => s.id === doc.id); if (idx !== -1) { songsList.splice(idx, 1); hasNewChanges = true; } }
+            else if (change.type === "modified") {
+                const idx = songsList.findIndex(s => s.id === doc.id);
+                if (idx !== -1) {
+                    const previousSong = songsList[idx];
+                    if (previousSong.imageUrl !== songItem.imageUrl) changedImageSongIds.add(doc.id);
+                    if (['title', 'artist', 'songKey', 'lyrics'].some(key => previousSong[key] !== songItem[key])) {
+                        changedSongIds.add(doc.id);
+                    }
+                    songsList[idx] = songItem;
+                    indexedDBChanges.push({ type: 'put', song: songItem });
+                    hasNewChanges = true;
+                }
+            }
+            else if (change.type === "removed") {
+                const idx = songsList.findIndex(s => s.id === doc.id);
+                if (idx !== -1) {
+                    songsList.splice(idx, 1);
+                    indexedDBChanges.push({ type: 'delete', id: doc.id });
+                    changedSongIds.add(doc.id);
+                    hasSongCountChange = true;
+                    hasNewChanges = true;
+                }
+            }
         });
 
         if (hasNewChanges) {
@@ -672,9 +701,11 @@ function listenToSongsChanges() {
             const songsView = document.getElementById('viewSongs');
             if (songsView && songsView.classList.contains('active')) renderSongs();
             updateTotalSongCount();
-            saveSongsToIndexedDB(songsList);
-            checkNewSongsNotification();
-            if (typeof refreshLivePlaylistSourceData === 'function') refreshLivePlaylistSourceData();
+            applySongChangesToIndexedDB(indexedDBChanges, hasSongCountChange);
+            if (hasSongCountChange) checkNewSongsNotification();
+            if (typeof refreshLivePlaylistSourceData === 'function') {
+                refreshLivePlaylistSourceData(Array.from(changedSongIds), Array.from(changedImageSongIds));
+            }
         }
         const homeView = document.getElementById('viewHome');
         if (homeView && homeView.classList.contains('active')) renderHomeView();
@@ -877,6 +908,18 @@ function saveSongsToIndexedDB(songs) {
     store.clear();
     songs.forEach(song => store.put(song));
     setTimeout(updateOfflineStorageSummary, 300);
+}
+
+function applySongChangesToIndexedDB(changes, hasSongCountChange = false) {
+    if (!dbIndexed || changes.length === 0) return;
+    const tx = dbIndexed.transaction('offlineSongs', 'readwrite');
+    const store = tx.objectStore('offlineSongs');
+    changes.forEach(change => {
+        if (change.type === 'put') store.put(change.song);
+        else store.delete(change.id);
+    });
+    tx.onerror = () => console.error('Unable to sync song changes to IndexedDB:', tx.error);
+    if (hasSongCountChange) setTimeout(updateOfflineStorageSummary, 300);
 }
 
 function loadSongsFromIndexedDB() {
@@ -2477,6 +2520,10 @@ function renderLyricsToHTML(rawText) {
 
 function updateFullScreenContent() {
     const song = currentFilteredSongs[currentFullscreenIndex]; if (!song) return;
+    if (typeof livePlaylistViewerActive !== 'undefined' && livePlaylistViewerActive) {
+        renderLivePlaylistFullscreenContent(song);
+        return;
+    }
     const modal = document.getElementById('fullScreenModal');
     
     document.getElementById('fullScreenTitle').innerText = song.title || 'រូបភាព';

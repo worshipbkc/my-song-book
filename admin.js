@@ -60,56 +60,123 @@ async function deleteAlbum(event, albumName) {
     }
 }
 
-async function uploadToCloudinary(base64Data) {
-    const formData = new FormData(); formData.append('file', base64Data); formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET); formData.append('folder', 'worship_songs');
+async function uploadToCloudinary(imageFile) {
+    const formData = new FormData();
+    if (typeof Blob !== 'undefined' && imageFile instanceof Blob) formData.append('file', imageFile, 'song-cover.jpg');
+    else formData.append('file', imageFile);
+    formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+    formData.append('folder', 'worship_songs');
     const res = await fetch(CLOUDINARY_URL, { method: 'POST', body: formData });
     const data = await res.json();
     if (res.ok && data.secure_url) return data.secure_url;
     throw new Error(data.error ? data.error.message : 'Upload ទៅ Cloudinary មិនបានសម្រេច');
 }
 
-function processAndCompressFile(file, imgElemId, containerId, callback) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
+function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+        const sourceUrl = URL.createObjectURL(file);
         const img = new Image();
         img.onload = () => {
-            const canvas = document.createElement('canvas'); let width = img.width; let height = img.height; const maxDim = 1200;
-            if (width > maxDim || height > maxDim) { if (width > height) { height = Math.round((height * maxDim) / width); width = maxDim; } else { width = Math.round((width * maxDim) / height); height = maxDim; } }
-            canvas.width = width; canvas.height = height; canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-            const compressedBase64 = canvas.toDataURL('image/jpeg', 0.85);
-            document.getElementById(imgElemId).src = compressedBase64; document.getElementById(containerId).style.display = 'block'; callback(compressedBase64);
+            URL.revokeObjectURL(sourceUrl);
+            const canvas = document.createElement('canvas');
+            let width = img.width;
+            let height = img.height;
+            const maxDim = 1200;
+            if (width > maxDim || height > maxDim) {
+                if (width > height) {
+                    height = Math.round((height * maxDim) / width);
+                    width = maxDim;
+                } else {
+                    width = Math.round((width * maxDim) / height);
+                    height = maxDim;
+                }
+            }
+            canvas.width = width;
+            canvas.height = height;
+            const context = canvas.getContext('2d');
+            if (!context) {
+                reject(new Error('មិនអាចដំណើរការរូបភាពបានទេ'));
+                return;
+            }
+            if (typeof canvas.toBlob !== 'function') {
+                reject(new Error('កម្មវិធីរុករកមិនគាំទ្រការបង្ហាប់រូបភាពទេ'));
+                return;
+            }
+            try {
+                context.drawImage(img, 0, 0, width, height);
+                canvas.toBlob(blob => {
+                    if (blob) resolve(blob);
+                    else reject(new Error('មិនអាចបង្ហាប់រូបភាពបានទេ'));
+                }, 'image/jpeg', 0.85);
+            } catch (error) {
+                reject(error);
+            }
         };
-        img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
+        img.onerror = () => {
+            URL.revokeObjectURL(sourceUrl);
+            reject(new Error('មិនអាចអានរូបភាពនេះបានទេ'));
+        };
+        img.src = sourceUrl;
+    });
 }
 
-function handleFileSelect(e) { processAndCompressFile(e.target.files[0], 'previewImg', 'previewContainer', (b64) => selectedImageBase64 = b64); }
-function removeSelectedImage(e) { if (e) e.stopPropagation(); selectedImageBase64 = ''; document.getElementById('songImageFile').value = ''; document.getElementById('previewContainer').style.display = 'none'; }
-function handleEditFileSelect(e) { processAndCompressFile(e.target.files[0], 'editPreviewImg', 'editPreviewContainer', (b64) => selectedEditImageBase64 = b64); }
-function removeSelectedEditImage(e) { if (e) e.stopPropagation(); selectedEditImageBase64 = ''; document.getElementById('editSongImageFile').value = ''; document.getElementById('editPreviewContainer').style.display = 'none'; }
+async function processAndCompressFile(file, imgElemId, containerId, callback) {
+    if (!file) return;
+    try {
+        const compressedImage = await compressImageFile(file);
+        const imageElement = document.getElementById(imgElemId);
+        const container = document.getElementById(containerId);
+        if (!imageElement || !container) throw new Error('មិនអាចបង្ហាញរូបភាពបានទេ');
+        if (imageElement.dataset.previewObjectUrl) URL.revokeObjectURL(imageElement.dataset.previewObjectUrl);
+        imageElement.dataset.previewObjectUrl = URL.createObjectURL(compressedImage);
+        imageElement.src = imageElement.dataset.previewObjectUrl;
+        container.style.display = 'block';
+        callback(compressedImage);
+    } catch (error) {
+        console.error('Unable to process song image:', error);
+        showToast(`មិនអាចដំណើរការរូបភាពបាន៖ ${error.message}`, 'error');
+    }
+}
 
-function handleBatchFilesSelect(e) {
+function handleFileSelect(e) { processAndCompressFile(e.target.files[0], 'previewImg', 'previewContainer', imageFile => selectedImageFile = imageFile); }
+function removeSelectedImage(e) {
+    if (e) e.stopPropagation();
+    selectedImageFile = '';
+    const image = document.getElementById('previewImg');
+    if (image && image.dataset.previewObjectUrl) URL.revokeObjectURL(image.dataset.previewObjectUrl);
+    document.getElementById('songImageFile').value = '';
+    document.getElementById('previewContainer').style.display = 'none';
+}
+function handleEditFileSelect(e) { processAndCompressFile(e.target.files[0], 'editPreviewImg', 'editPreviewContainer', imageFile => selectedEditImageFile = imageFile); }
+function removeSelectedEditImage(e) {
+    if (e) e.stopPropagation();
+    selectedEditImageFile = '';
+    const image = document.getElementById('editPreviewImg');
+    if (image && image.dataset.previewObjectUrl) URL.revokeObjectURL(image.dataset.previewObjectUrl);
+    document.getElementById('editSongImageFile').value = '';
+    document.getElementById('editPreviewContainer').style.display = 'none';
+}
+
+async function handleBatchFilesSelect(e) {
     const files = Array.from(e.target.files); batchImagesArray = []; const previewInfo = document.getElementById('batchPreviewInfo'); const saveBtn = document.getElementById('batchSaveBtn');
     if (files.length === 0) { previewInfo.innerText = ''; saveBtn.disabled = true; return; }
     previewInfo.innerText = `ជ្រើសរើសបាន ${files.length} រូបភាព...`;
-    let loadedCount = 0;
-    files.forEach((file) => {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-            const img = new Image();
-            img.onload = () => {
-                const canvas = document.createElement('canvas'); let width = img.width; let height = img.height; const maxDim = 1200;
-                if (width > maxDim || height > maxDim) { if (width > height) { height = Math.round((height * maxDim) / width); width = maxDim; } else { width = Math.round((width * maxDim) / height); height = maxDim; } }
-                canvas.width = width; canvas.height = height; canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-                batchImagesArray.push({ name: file.name.replace(/\.[^/.]+$/, ""), base64: canvas.toDataURL('image/jpeg', 0.85) });
-                loadedCount++; if (loadedCount === files.length) { previewInfo.innerText = `រួចរាល់ ${files.length} រូបភាព! ចុច "បញ្ចូលទាំងអស់"`; saveBtn.disabled = false; }
-            };
-            img.src = event.target.result;
-        };
-        reader.readAsDataURL(file);
-    });
+    saveBtn.disabled = true;
+    try {
+        for (const file of files) {
+            batchImagesArray.push({
+                name: file.name.replace(/\.[^/.]+$/, ""),
+                file: await compressImageFile(file)
+            });
+        }
+        previewInfo.innerText = `រួចរាល់ ${files.length} រូបភាព! ចុច "បញ្ចូលទាំងអស់"`;
+        saveBtn.disabled = false;
+    } catch (error) {
+        batchImagesArray = [];
+        previewInfo.innerText = 'មិនអាចដំណើរការរូបភាពបានទេ។';
+        console.error('Unable to process batch song images:', error);
+        showToast(`មិនអាចដំណើរការរូបភាពបាន៖ ${error.message}`, 'error');
+    }
 }
 
 async function handleBatchSaveSongs() {
@@ -131,7 +198,7 @@ async function handleBatchSaveSongs() {
         let count = 0; const batch = db.batch();
         for (const item of batchImagesArray) {
             count++; previewInfo.innerText = `Upload (${count}/${batchImagesArray.length})...`;
-            const cloudUrl = await uploadToCloudinary(item.base64);
+            const cloudUrl = await uploadToCloudinary(item.file);
             batch.set(db.collection("songs").doc(), { album: album, title: item.name, artist: artist, songKey: "", mediaUrl: "", imageUrl: cloudUrl, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
         }
         previewInfo.innerText = 'កំពុងរក្សាទុក...'; await batch.commit();
@@ -169,7 +236,7 @@ async function handleAddSong(e) {
         return;
     }
 
-    if (!selectedImageBase64 && !directUrl && !lyrics.trim()) { 
+    if (!selectedImageFile && !directUrl && !lyrics.trim()) { 
         showToast('សូមជ្រើសរើសរូបភាព ឬវាយអត្ថបទបញ្ជូល', 'warning'); return; 
     }
     
@@ -182,7 +249,7 @@ async function handleAddSong(e) {
         }
 
         let finalImageUrl = directUrl; 
-        if (selectedImageBase64) finalImageUrl = await uploadToCloudinary(selectedImageBase64);
+        if (selectedImageFile) finalImageUrl = await uploadToCloudinary(selectedImageFile);
         
         await db.collection("songs").add({ 
             album, title, artist, songKey, mediaUrl, 
@@ -212,7 +279,7 @@ function openEditSongModal(songId) {
     document.getElementById('editSongLyricsInput').value = song.lyrics || ''; 
     
     if (song.imageUrl && song.imageUrl.startsWith('data:')) { 
-        selectedEditImageBase64 = song.imageUrl; 
+        selectedEditImageFile = song.imageUrl; 
         document.getElementById('editPreviewImg').src = song.imageUrl; 
         document.getElementById('editPreviewContainer').style.display = 'block'; 
     } else removeSelectedEditImage(null);
@@ -251,9 +318,9 @@ async function handleUpdateSong(e) {
         }
 
         const updateData = { album, title, artist, songKey, mediaUrl, lyrics, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
-        if (selectedEditImageBase64) { 
+        if (selectedEditImageFile) { 
             updateBtn.innerText = 'Upload រូបភាពថ្មី...'; 
-            updateData.imageUrl = await uploadToCloudinary(selectedEditImageBase64); 
+            updateData.imageUrl = await uploadToCloudinary(selectedEditImageFile); 
         } else if (directUrl) {
             updateData.imageUrl = directUrl;
         }

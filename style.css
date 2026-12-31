@@ -959,6 +959,12 @@ body.dark-mode .skeleton-img, body.dark-mode .skeleton-line, body.dark-mode .ske
 }
 .fullscreen-modal.active { display: flex; }
 .fullscreen-modal.live-shared-viewer #fullscreenMetronomeButton,
+.fullscreen-modal.live-shared-viewer #metronomePanel,
+.fullscreen-modal.live-shared-viewer #chordModal,
+.fullscreen-modal.live-shared-viewer #transposeControls,
+.fullscreen-modal.live-shared-viewer #toolbarToolsBtn,
+.fullscreen-modal.live-shared-viewer #autoScrollToggleBtn,
+.fullscreen-modal.live-shared-viewer #autoScrollSpeedPanel,
 .fullscreen-modal.live-shared-viewer-readonly .fullscreen-nav-btn {
     display: none !important;
 }

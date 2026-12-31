@@ -39,8 +39,8 @@ function createAdminContext(existingSongs, elements) {
         document: { getElementById: id => elements[id] || null },
         isEditor: true,
         songsList: existingSongs,
-        selectedImageBase64: '',
-        selectedEditImageBase64: '',
+        selectedImageFile: '',
+        selectedEditImageFile: '',
         batchImagesArray: [],
         firebase: { firestore: { FieldValue: { serverTimestamp: () => 'server-time' } } },
         closeModal() {},
@@ -81,7 +81,7 @@ test('adding a duplicate song is stopped before upload or Firestore write', asyn
         { id: 'song-1', album: 'Worship', title: 'Jesus Is Lord' }
     ], elements);
     let uploadCount = 0;
-    context.selectedImageBase64 = 'image-data';
+    context.selectedImageFile = 'image-data';
     context.uploadToCloudinary = async () => {
         uploadCount += 1;
         return 'https://example.test/image.jpg';
@@ -125,7 +125,7 @@ test('batch import rejects duplicate filenames before uploading or committing', 
         { id: 'song-1', album: 'Worship', title: 'Jesus Is Lord' }
     ], elements);
     let uploadCount = 0;
-    context.batchImagesArray = [{ name: ' jesus is lord ', base64: 'image-data' }];
+    context.batchImagesArray = [{ name: ' jesus is lord ', file: 'image-data' }];
     context.uploadToCloudinary = async () => {
         uploadCount += 1;
         return 'https://example.test/image.jpg';
@@ -147,7 +147,7 @@ test('batch import rejects filenames with no song title', async () => {
         batchPreviewInfo: { innerText: 'Ready' }
     };
     const { context, calls, toasts } = createAdminContext([], elements);
-    context.batchImagesArray = [{ name: '   ', base64: 'image-data' }];
+    context.batchImagesArray = [{ name: '   ', file: 'image-data' }];
 
     await vm.runInContext('handleBatchSaveSongs()', context);
 
@@ -178,4 +178,40 @@ test('editing a duplicate song without changing its album or title remains allow
 
     assert.equal(calls.some(([type]) => type === 'where'), false);
     assert.equal(calls.some(([type, id]) => type === 'update' && id === 'song-1'), true);
+});
+
+test('image compression returns a Blob using asynchronous canvas encoding', async () => {
+    const compressedImage = { type: 'image/jpeg' };
+    const canvas = {
+        getContext: () => ({ drawImage() {} }),
+        toBlob(callback, type, quality) {
+            assert.equal(type, 'image/jpeg');
+            assert.equal(quality, 0.85);
+            callback(compressedImage);
+        }
+    };
+    const context = vm.createContext({
+        document: { createElement: () => canvas },
+        Image: class {
+            constructor() {
+                this.width = 2400;
+                this.height = 1200;
+            }
+            set src(value) {
+                this.source = value;
+                this.onload();
+            }
+        },
+        URL: {
+            createObjectURL: () => 'blob:source',
+            revokeObjectURL() {}
+        }
+    });
+    vm.runInContext(adminSource, context);
+
+    const result = await vm.runInContext('compressImageFile({})', context);
+
+    assert.equal(result, compressedImage);
+    assert.equal(canvas.width, 1200);
+    assert.equal(canvas.height, 600);
 });
