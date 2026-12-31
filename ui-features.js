@@ -1,8 +1,6 @@
 // --- ផ្នែក Share និង Export PDF/Image ---
 let pendingSharePlaylistName = "";
 let currentShareMode = "musician"; 
-let isPlaylistPdfGenerationInProgress = false;
-const PLAYLIST_PDF_IMAGE_QUALITY = 0.8;
 let modernNotifViewportListenersAttached = false;
 let modernNotifMessagesUnsubscribe = null;
 let modernNotifMessageSending = false;
@@ -251,17 +249,12 @@ async function generateLyricsImages(song, mode, playlistName, options = {}) {
         currentY = startY;
     };
 
-    for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-        const line = lines[lineIndex];
-        if (options.forPdf && lineIndex > 0 && lineIndex % 100 === 0) {
-            await yieldToBrowser();
-        }
-
+    lines.forEach(line => {
         if (line.trim() === '') {
             if (currentY + blankLineHeight > bottomY) advanceColumnOrPage();
             pageLayouts[pageIndex].push({ segments: [], y: currentY, columnIndex, isBlank: true });
             currentY += blankLineHeight;
-            continue;
+            return;
         }
 
         const isHeader = /^(Intro|I\.|II\.|III\.|IV\.|V\.|Pre|R1\.|R2\.|Chorus|Bridge|Instr\.)/i.test(line.trim());
@@ -271,14 +264,14 @@ async function generateLyricsImages(song, mode, playlistName, options = {}) {
         const rows = wrapLyricLine(line, ctx, lineFont, chordFont, bodyWidth, hideChords);
 
         rows.forEach(segments => {
-            if (currentY + lineHeight > bottomY) advanceColumnOrPage();
+            if (currentY + lineHeight > bottomY) {
+                advanceColumnOrPage();
+            }
 
             pageLayouts[pageIndex].push({ segments, y: currentY, columnIndex, isHeader });
             currentY += lineHeight;
         });
-    }
-
-    if (options.countOnly) return pageLayouts.length;
+    });
 
     const pageImages = [];
     for (let currentPage = 0; currentPage < pageLayouts.length; currentPage++) {
@@ -341,16 +334,13 @@ async function generateLyricsImages(song, mode, playlistName, options = {}) {
         }
 
         pageImages.push(canvas.toDataURL('image/jpeg', 0.9));
-        if (options.forPdf && currentPage < pageLayouts.length - 1) {
-            await yieldToBrowser();
-        }
     }
 
     return pageImages;
 }
 
 function processExistingImage(imageUrl, mode, playlistName, songData, options = {}) {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
         const safeUrl = safeImageUrl(imageUrl);
         if (!safeUrl) {
             resolve('');
@@ -359,56 +349,38 @@ function processExistingImage(imageUrl, mode, playlistName, songData, options = 
         const img = new Image();
         img.crossOrigin = "Anonymous";
         img.onload = () => {
-            try {
-                const pdfPageSize = options.forPdf
-                    ? getPlaylistPdfImagePageSize(
-                        getPlaylistPdfPageSize(mode),
-                        img.width,
-                        img.height
-                    )
-                    : null;
-                const imageScale = pdfPageSize
-                    ? Math.min(1, pdfPageSize.width / img.width, pdfPageSize.height / img.height)
-                    : 1;
-                const drawWidth = Math.max(1, Math.round(img.width * imageScale));
-                const drawHeight = Math.max(1, Math.round(img.height * imageScale));
-                const topOffset = playlistName ? 50 * imageScale : 0;
-                const canvas = document.createElement('canvas');
-                const ctx = canvas.getContext('2d');
-                const isDark = mode === 'dark';
-                const bgColor = isDark ? '#0f172a' : '#ffffff';
-
-                canvas.width = drawWidth;
-                canvas.height = Math.max(1, Math.ceil(drawHeight + topOffset));
-
-                ctx.fillStyle = bgColor;
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                if (isDark) {
-                    ctx.filter = 'invert(1) hue-rotate(180deg)';
-                    ctx.drawImage(img, 0, topOffset, drawWidth, drawHeight);
-                    ctx.filter = 'none';
-                } else {
-                    ctx.drawImage(img, 0, topOffset, drawWidth, drawHeight);
-                }
-
-                if (playlistName) {
-                    drawPlaylistShareHeader(
-                        ctx,
-                        canvas.width,
-                        50 * imageScale,
-                        mode,
-                        playlistName,
-                        options.forPdf
-                    );
-                }
-
-                resolve(canvas.toDataURL('image/jpeg', 0.9));
-            } catch (error) {
-                reject(error);
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            
+            const isDark = (mode === 'dark');
+            const bgColor = isDark ? '#0f172a' : '#ffffff';
+            
+            const topOffset = playlistName ? 50 : 0;
+            
+            canvas.width = img.width;
+            canvas.height = img.height + topOffset;
+            
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // គូររូបភាពចូល ដោយរំកិលចុះក្រោមតាមទំហំ topOffset
+            if (isDark) {
+                ctx.filter = 'invert(1) hue-rotate(180deg)';
+                ctx.drawImage(img, 0, topOffset);
+                ctx.filter = 'none'; 
+            } else {
+                ctx.drawImage(img, 0, topOffset);
             }
+            
+            if (playlistName) {
+                drawPlaylistShareHeader(ctx, canvas.width, 50, mode, playlistName, options.forPdf);
+            }
+            
+            // លុបកូដគូរចំណងជើងបទចម្រៀងចេញ ដើម្បីកុំឱ្យជាន់គ្នានឹងរូបភាពដែលមានស្រាប់
+            
+            resolve(canvas.toDataURL('image/jpeg', 0.9));
         };
-        img.onerror = () => reject(new Error('Could not load a playlist page image'));
+        img.onerror = () => resolve(safeUrl); 
         
         if (safeUrl.startsWith('data:image')) img.src = safeUrl;
         else img.src = safeUrl + (safeUrl.includes('?') ? '&' : '?') + 't=' + new Date().getTime(); 
@@ -418,45 +390,20 @@ function processExistingImage(imageUrl, mode, playlistName, songData, options = 
 async function getSongImages(song, playlistName, options = {}) {
     const hasLyrics = typeof song.lyrics === 'string' && song.lyrics.trim().length > 0;
     const imageUrl = safeImageUrl(song.imageUrl);
-    const mode = options.mode || currentShareMode;
-    const shouldReflowLyrics = options.forPdf && shouldReflowPdfLyrics(song, imageUrl, mode);
+    const shouldReflowLyrics = options.forPdf && hasLyrics &&
+        (currentShareMode === 'singer' || currentShareMode === 'twocol');
 
     if (hasLyrics && (!imageUrl || shouldReflowLyrics)) {
-        return generateLyricsImages(song, mode, playlistName, {
+        return generateLyricsImages(song, currentShareMode, playlistName, {
             showLocalPageNumbers: !options.forPdf,
             forPdf: options.forPdf
         });
     }
     if (imageUrl) {
-        const image = await processExistingImage(imageUrl, mode, playlistName, song, options);
+        const image = await processExistingImage(imageUrl, currentShareMode, playlistName, song, options);
         return image ? [image] : [];
     }
     return [];
-}
-
-function shouldReflowPdfLyrics(song, imageUrl, mode = currentShareMode) {
-    return Boolean(
-        imageUrl &&
-        typeof song.lyrics === 'string' &&
-        song.lyrics.trim() &&
-        (mode === 'singer' || mode === 'twocol')
-    );
-}
-
-async function getSongPdfPageCount(song, playlistName, mode = currentShareMode) {
-    const hasLyrics = typeof song.lyrics === 'string' && song.lyrics.trim().length > 0;
-    const imageUrl = safeImageUrl(song.imageUrl);
-    if (hasLyrics && (!imageUrl || shouldReflowPdfLyrics(song, imageUrl, mode))) {
-        return generateLyricsImages(song, mode, playlistName, {
-            forPdf: true,
-            countOnly: true
-        });
-    }
-    return imageUrl ? 1 : 0;
-}
-
-function yieldToBrowser() {
-    return new Promise(resolve => window.setTimeout(resolve, 0));
 }
 
 async function createImageFiles(imagePages, baseName) {
@@ -551,14 +498,14 @@ function drawPlaylistShareHeader(ctx, width, height, mode, playlistName, forPdf 
 
     const colors = getPlaylistPdfColors(mode);
     const headerText = `📅 Playlist: ${playlistName}  |  App ចម្រៀងសរសើរដំកើងព្រះ`;
-    const padding = forPdf ? Math.max(12, width * 0.05) : Math.max(12, height * 0.3);
+    const padding = Math.max(12, height * 0.3);
     const baseline = height * 0.68;
 
     if (forPdf) {
         const churchName = '🎶 ក្រុមជំនុំរស្មីវិជ្ជាថ្មី';
         const appTitle = 'ចម្រៀងសរសើរដំកើងព្រះ';
         const gap = Math.max(12, height * 0.36);
-        const maxTextWidth = Math.max(1, width - padding * 2 - gap);
+        const maxTextWidth = Math.max(1, width - 24 - padding * 2 - gap);
         const baseFontSize = height * 0.45;
         ctx.font = `bold ${baseFontSize}px "Kantumruy Pro", sans-serif`;
         const measuredTextWidth = ctx.measureText(churchName).width + ctx.measureText(appTitle).width;
@@ -567,14 +514,17 @@ function drawPlaylistShareHeader(ctx, width, height, mode, playlistName, forPdf 
 
         const churchWidth = ctx.measureText(churchName).width;
         const appWidth = ctx.measureText(appTitle).width;
+        const headerWidth = Math.min(width - 24, churchWidth + appWidth + gap + padding * 2);
+        const headerX = (width - headerWidth) / 2;
+        const sideTextWidth = Math.max(0, headerWidth - padding * 2 - gap);
 
         ctx.fillStyle = colors.surface;
-        ctx.fillRect(0, 0, width, height);
+        ctx.fillRect(headerX, 0, headerWidth, height);
         ctx.fillStyle = colors.muted;
         ctx.textAlign = 'left';
-        ctx.fillText(churchName, padding, baseline, churchWidth);
+        ctx.fillText(churchName, headerX + padding, baseline, Math.min(churchWidth, sideTextWidth));
         ctx.textAlign = 'right';
-        ctx.fillText(appTitle, width - padding, baseline, appWidth);
+        ctx.fillText(appTitle, headerX + headerWidth - padding, baseline, Math.min(appWidth, sideTextWidth));
     } else {
         ctx.fillStyle = colors.surface;
         ctx.fillRect(0, 0, width, height);
@@ -907,7 +857,7 @@ async function normalizePlaylistPdfPage(source, pageSize, mode, playlistName, pa
     ctx.drawImage(image, (width - drawWidth) / 2, 0, drawWidth, drawHeight);
     drawPlaylistPdfFooter(ctx, outputPageSize, colors, pageNumber, totalPages, playlistName);
     return {
-        imageData: canvas.toDataURL('image/jpeg', PLAYLIST_PDF_IMAGE_QUALITY),
+        imageData: canvas.toDataURL('image/jpeg', 0.92),
         pageSize: outputPageSize
     };
 }
@@ -915,12 +865,7 @@ async function normalizePlaylistPdfPage(source, pageSize, mode, playlistName, pa
 async function sharePlaylistAsPDF(playlistName) {
     const songIds = currentFilterType === 'SETLIST' ? globalSetlists[playlistName] : playlists[playlistName];
     if (!songIds || songIds.length === 0) return;
-    if (isPlaylistPdfGenerationInProgress) {
-        showToast('កំពុងបង្កើត PDF សូមរង់ចាំ...', 'info');
-        return;
-    }
 
-    isPlaylistPdfGenerationInProgress = true;
     showToast('កំពុងបង្កើត PDF សូមរង់ចាំបន្តិច...', 'info');
 
     try {
@@ -931,25 +876,22 @@ async function sharePlaylistAsPDF(playlistName) {
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
 
         const { jsPDF } = window.jspdf;
-        const shareMode = currentShareMode;
-        const pageSize = getPlaylistPdfPageSize(shareMode);
+        const pageSize = getPlaylistPdfPageSize(currentShareMode);
         const entries = [];
-        const songsById = new Map(songsList.map(song => [song.id, song]));
         let unchangedImageCount = 0;
 
         for (let i = 0; i < songIds.length; i++) {
-            const song = songsById.get(songIds[i]);
+            const song = songsList.find(s => s.id === songIds[i]);
             if (!song) continue;
 
             const hasLyrics = typeof song.lyrics === 'string' && song.lyrics.trim().length > 0;
-            if ((shareMode === 'singer' || shareMode === 'twocol') &&
+            if ((currentShareMode === 'singer' || currentShareMode === 'twocol') &&
                 song.imageUrl && !hasLyrics) {
                 unchangedImageCount++;
             }
 
-            const pageCount = await getSongPdfPageCount(song, playlistName, shareMode);
-            if (pageCount) entries.push({ song, pageCount });
-            if ((i + 1) % 4 === 0) await yieldToBrowser();
+            const pages = await getSongImages(song, playlistName, { forPdf: true });
+            if (pages.length) entries.push({ song, pages });
         }
 
         if (!entries.length) {
@@ -959,7 +901,7 @@ async function sharePlaylistAsPDF(playlistName) {
 
         const entriesPerPage = Math.max(1, Math.floor((pageSize.height - 310) / 72));
         const contentsPageCount = Math.ceil(entries.length / entriesPerPage);
-        const lyricPageCount = entries.reduce((total, entry) => total + entry.pageCount, 0);
+        const lyricPageCount = entries.reduce((total, entry) => total + entry.pages.length, 0);
         const totalPages = 1 + contentsPageCount + lyricPageCount;
         const contentsEntries = [];
         let nextPageNumber = 2 + contentsPageCount;
@@ -969,7 +911,7 @@ async function sharePlaylistAsPDF(playlistName) {
                 song: entry.song,
                 pageNumber: nextPageNumber
             });
-            nextPageNumber += entry.pageCount;
+            nextPageNumber += entry.pages.length;
         });
 
         const doc = new jsPDF({
@@ -988,7 +930,7 @@ async function sharePlaylistAsPDF(playlistName) {
         const cover = createPlaylistPdfCoverPage(
             playlistName,
             entries.length,
-            shareMode,
+            currentShareMode,
             pageSize,
             totalPages
         );
@@ -1003,7 +945,7 @@ async function sharePlaylistAsPDF(playlistName) {
                 pageIndex,
                 contentsPageCount,
                 pageSize,
-                shareMode,
+                currentShareMode,
                 pageNumber,
                 totalPages
             );
@@ -1013,19 +955,11 @@ async function sharePlaylistAsPDF(playlistName) {
 
         let pageNumber = 2 + contentsPageCount;
         for (const entry of entries) {
-            const pages = await getSongImages(entry.song, playlistName, {
-                forPdf: true,
-                mode: shareMode
-            });
-            if (pages.length !== entry.pageCount) {
-                throw new Error(`PDF page count changed for song: ${entry.song.title || entry.song.id}`);
-            }
-
-            for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+            for (const page of entry.pages) {
                 const normalizedPage = await normalizePlaylistPdfPage(
-                    pages[pageIndex],
+                    page,
                     pageSize,
-                    shareMode,
+                    currentShareMode,
                     playlistName,
                     pageNumber,
                     totalPages
@@ -1042,13 +976,8 @@ async function sharePlaylistAsPDF(playlistName) {
                     undefined,
                     'FAST'
                 );
-                normalizedPage.imageData = '';
                 pageNumber++;
-                pages[pageIndex] = '';
-                if ((pageIndex + 1) % 3 === 0) await yieldToBrowser();
             }
-            pages.length = 0;
-            await yieldToBrowser();
         }
 
         const pdfBlob = doc.output('blob');
@@ -1058,60 +987,28 @@ async function sharePlaylistAsPDF(playlistName) {
             ? ` ${unchangedImageCount} បទប្រើរូបដើម ព្រោះគ្មានអត្ថបទសម្រាប់ប្តូរទម្រង់។`
             : '';
         const canShareFile = navigator.canShare && navigator.canShare({ files: [pdfFile] });
-        const shareData = {
-            title: `Playlist: ${playlistName}`,
-            text: `ចម្រៀងសម្រាប់: ${playlistName}`,
-            files: [pdfFile]
-        };
-        const downloadPdf = () => {
-            const url = URL.createObjectURL(pdfBlob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `${safeName}.pdf`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-            showToast(`បានទាញយកជា PDF។${notice}`, unchangedImageCount ? 'warning' : 'success');
-        };
-        const sharePdf = async () => {
-            try {
-                await navigator.share(shareData);
-                showToast(
-                    unchangedImageCount ? `បាន Share រួច។${notice}` : 'បាន Share Playlist ជា PDF រួចរាល់',
-                    unchangedImageCount ? 'warning' : 'success'
-                );
-            } catch (error) {
-                if (error && error.name === 'AbortError') return;
-                console.error('Unable to share playlist PDF:', error);
-                downloadPdf();
-            }
-        };
 
         if (canShareFile) {
-            if (navigator.userActivation && navigator.userActivation.isActive) {
-                await sharePdf();
-            } else if (typeof showCustomConfirm === 'function') {
-                showCustomConfirm(
-                    'PDF រួចរាល់',
-                    'ចុចយល់ព្រម ដើម្បីបើកកម្មវិធីចែករំលែក PDF',
-                    () => { void sharePdf(); }
-                );
-            } else {
-                downloadPdf();
-            }
+            await navigator.share({
+                title: `Playlist: ${playlistName}`,
+                text: `ចម្រៀងសម្រាប់: ${playlistName}`,
+                files: [pdfFile]
+            });
+            showToast(
+                unchangedImageCount ? `បាន Share រួច។${notice}` : 'បាន Share Playlist ជា PDF រួចរាល់',
+                unchangedImageCount ? 'warning' : 'success'
+            );
         } else {
-            downloadPdf();
+            const url = URL.createObjectURL(pdfBlob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `${safeName}.pdf`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast(`បានទាញយកជា PDF។${notice}`, unchangedImageCount ? 'warning' : 'success');
         }
     } catch (err) {
-        console.error('Unable to create or share playlist PDF:', err);
-        const errorDetail = err instanceof Error ? err.message : String(err);
-        showToast(
-            `មានបញ្ហាក្នុងការបង្កើត PDF${errorDetail ? `: ${errorDetail.slice(0, 100)}` : ''}`,
-            'error'
-        );
-    } finally {
-        isPlaylistPdfGenerationInProgress = false;
+        console.error(err);
+        showToast('មានបញ្ហាក្នុងការបង្កើត PDF', 'error');
     }
 }
 
