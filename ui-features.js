@@ -501,35 +501,19 @@ function drawPlaylistShareHeader(ctx, width, height, mode, playlistName, forPdf 
     const padding = Math.max(12, height * 0.3);
     const baseline = height * 0.68;
 
+    ctx.fillStyle = colors.surface;
+    ctx.fillRect(0, 0, width, height);
+    ctx.font = `bold ${height * 0.45}px "Kantumruy Pro", sans-serif`;
+
     if (forPdf) {
-        const churchName = '🎶 ក្រុមជំនុំរស្មីវិជ្ជាថ្មី';
-        const appTitle = 'ចម្រៀងសរសើរដំកើងព្រះ';
-        const gap = Math.max(12, height * 0.36);
-        const maxTextWidth = Math.max(1, width - 24 - padding * 2 - gap);
-        const baseFontSize = height * 0.45;
-        ctx.font = `bold ${baseFontSize}px "Kantumruy Pro", sans-serif`;
-        const measuredTextWidth = ctx.measureText(churchName).width + ctx.measureText(appTitle).width;
-        const fontScale = Math.min(1, maxTextWidth / Math.max(measuredTextWidth, 1));
-        ctx.font = `bold ${baseFontSize * fontScale}px "Kantumruy Pro", sans-serif`;
-
-        const churchWidth = ctx.measureText(churchName).width;
-        const appWidth = ctx.measureText(appTitle).width;
-        const headerWidth = Math.min(width - 24, churchWidth + appWidth + gap + padding * 2);
-        const headerX = (width - headerWidth) / 2;
-        const sideTextWidth = Math.max(0, headerWidth - padding * 2 - gap);
-
-        ctx.fillStyle = colors.surface;
-        ctx.fillRect(headerX, 0, headerWidth, height);
         ctx.fillStyle = colors.muted;
         ctx.textAlign = 'left';
-        ctx.fillText(churchName, headerX + padding, baseline, Math.min(churchWidth, sideTextWidth));
-        ctx.textAlign = 'right';
-        ctx.fillText(appTitle, headerX + headerWidth - padding, baseline, Math.min(appWidth, sideTextWidth));
-    } else {
-        ctx.fillStyle = colors.surface;
-        ctx.fillRect(0, 0, width, height);
+        ctx.fillText('🎶 ក្រុមជំនុំរស្មីវិជ្ជាថ្មី', padding, baseline, width * 0.6);
         ctx.fillStyle = colors.muted;
-        ctx.font = `bold ${height * 0.45}px "Kantumruy Pro", sans-serif`;
+        ctx.textAlign = 'right';
+        ctx.fillText('ចម្រៀងសរសើរដំកើងព្រះ', width - padding, baseline, width * 0.36);
+    } else {
+        ctx.fillStyle = colors.muted;
         ctx.textAlign = 'center';
         ctx.fillText(headerText, width / 2, baseline, width - 24);
     }

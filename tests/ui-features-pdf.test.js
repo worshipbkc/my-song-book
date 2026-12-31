@@ -68,16 +68,13 @@ test('PDF headers place the church and app title on opposite sides without the a
     const drawnText = [];
     const headerBackgrounds = [];
     context.pdfDrawingContext = {
-        fillRect(x, y, width, height) {
-            headerBackgrounds.push({ color: this.fillStyle, x, y, width, height });
+        fillRect() {
+            headerBackgrounds.push(this.fillStyle);
         },
         beginPath() {},
         moveTo() {},
         lineTo() {},
         stroke() {},
-        measureText(text) {
-            return { width: Array.from(String(text)).length * 10 };
-        },
         fillText(text, x, y) {
             drawnText.push({ text, x, y, align: this.textAlign, color: this.fillStyle });
         }
@@ -103,14 +100,7 @@ test('PDF headers place the church and app title on opposite sides without the a
     assert.equal(drawnText[1].align, 'right');
     assert.equal(drawnText[1].color, '#64748b');
     assert.doesNotMatch(drawnText[1].text, /Playlist|App/);
-    assert.equal(headerBackgrounds[0].color, '#f1f5f9');
-    assert.ok(headerBackgrounds[0].width < 1080);
-    assert.ok(headerBackgrounds[0].x > 0);
-    assert.ok(headerBackgrounds[0].x + headerBackgrounds[0].width < 1080);
-    assert.equal(
-        headerBackgrounds[0].x + headerBackgrounds[0].width / 2,
-        540
-    );
+    assert.equal(headerBackgrounds[0], '#f1f5f9');
     assert.equal(drawnText[2].text, '📅 Playlist: 27-12-26  |  App ចម្រៀងសរសើរដំកើងព្រះ');
     assert.equal(drawnText[3].text, '27-12-26');
     assert.equal(drawnText[3].align, 'left');
