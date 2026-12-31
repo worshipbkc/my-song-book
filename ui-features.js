@@ -2,6 +2,7 @@
 let pendingSharePlaylistName = "";
 let currentShareMode = "musician"; 
 let isPlaylistPdfGenerationInProgress = false;
+const PLAYLIST_PDF_IMAGE_QUALITY = 0.8;
 let modernNotifViewportListenersAttached = false;
 let modernNotifMessagesUnsubscribe = null;
 let modernNotifMessageSending = false;
@@ -906,7 +907,7 @@ async function normalizePlaylistPdfPage(source, pageSize, mode, playlistName, pa
     ctx.drawImage(image, (width - drawWidth) / 2, 0, drawWidth, drawHeight);
     drawPlaylistPdfFooter(ctx, outputPageSize, colors, pageNumber, totalPages, playlistName);
     return {
-        imageData: canvas.toDataURL('image/jpeg', 0.92),
+        imageData: canvas.toDataURL('image/jpeg', PLAYLIST_PDF_IMAGE_QUALITY),
         pageSize: outputPageSize
     };
 }
