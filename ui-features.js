@@ -349,7 +349,7 @@ async function generateLyricsImages(song, mode, playlistName, options = {}) {
 }
 
 function processExistingImage(imageUrl, mode, playlistName, songData, options = {}) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
         const safeUrl = safeImageUrl(imageUrl);
         if (!safeUrl) {
             resolve('');
@@ -358,38 +358,56 @@ function processExistingImage(imageUrl, mode, playlistName, songData, options = 
         const img = new Image();
         img.crossOrigin = "Anonymous";
         img.onload = () => {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            
-            const isDark = (mode === 'dark');
-            const bgColor = isDark ? '#0f172a' : '#ffffff';
-            
-            const topOffset = playlistName ? 50 : 0;
-            
-            canvas.width = img.width;
-            canvas.height = img.height + topOffset;
-            
-            ctx.fillStyle = bgColor;
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            
-            // គូររូបភាពចូល ដោយរំកិលចុះក្រោមតាមទំហំ topOffset
-            if (isDark) {
-                ctx.filter = 'invert(1) hue-rotate(180deg)';
-                ctx.drawImage(img, 0, topOffset);
-                ctx.filter = 'none'; 
-            } else {
-                ctx.drawImage(img, 0, topOffset);
+            try {
+                const pdfPageSize = options.forPdf
+                    ? getPlaylistPdfImagePageSize(
+                        getPlaylistPdfPageSize(mode),
+                        img.width,
+                        img.height
+                    )
+                    : null;
+                const imageScale = pdfPageSize
+                    ? Math.min(1, pdfPageSize.width / img.width, pdfPageSize.height / img.height)
+                    : 1;
+                const drawWidth = Math.max(1, Math.round(img.width * imageScale));
+                const drawHeight = Math.max(1, Math.round(img.height * imageScale));
+                const topOffset = playlistName ? 50 * imageScale : 0;
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                const isDark = mode === 'dark';
+                const bgColor = isDark ? '#0f172a' : '#ffffff';
+
+                canvas.width = drawWidth;
+                canvas.height = Math.max(1, Math.ceil(drawHeight + topOffset));
+
+                ctx.fillStyle = bgColor;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                if (isDark) {
+                    ctx.filter = 'invert(1) hue-rotate(180deg)';
+                    ctx.drawImage(img, 0, topOffset, drawWidth, drawHeight);
+                    ctx.filter = 'none';
+                } else {
+                    ctx.drawImage(img, 0, topOffset, drawWidth, drawHeight);
+                }
+
+                if (playlistName) {
+                    drawPlaylistShareHeader(
+                        ctx,
+                        canvas.width,
+                        50 * imageScale,
+                        mode,
+                        playlistName,
+                        options.forPdf
+                    );
+                }
+
+                resolve(canvas.toDataURL('image/jpeg', 0.9));
+            } catch (error) {
+                reject(error);
             }
-            
-            if (playlistName) {
-                drawPlaylistShareHeader(ctx, canvas.width, 50, mode, playlistName, options.forPdf);
-            }
-            
-            // លុបកូដគូរចំណងជើងបទចម្រៀងចេញ ដើម្បីកុំឱ្យជាន់គ្នានឹងរូបភាពដែលមានស្រាប់
-            
-            resolve(canvas.toDataURL('image/jpeg', 0.9));
         };
-        img.onerror = () => resolve(safeUrl); 
+        img.onerror = () => reject(new Error('Could not load a playlist page image'));
         
         if (safeUrl.startsWith('data:image')) img.src = safeUrl;
         else img.src = safeUrl + (safeUrl.includes('?') ? '&' : '?') + 't=' + new Date().getTime(); 
@@ -1059,8 +1077,12 @@ async function sharePlaylistAsPDF(playlistName) {
             showToast(`បានទាញយកជា PDF។${notice}`, unchangedImageCount ? 'warning' : 'success');
         }
     } catch (err) {
-        console.error(err);
-        showToast('មានបញ្ហាក្នុងការបង្កើត PDF', 'error');
+        console.error('Unable to create or share playlist PDF:', err);
+        const errorDetail = err instanceof Error ? err.message : String(err);
+        showToast(
+            `មានបញ្ហាក្នុងការបង្កើត PDF${errorDetail ? `: ${errorDetail.slice(0, 100)}` : ''}`,
+            'error'
+        );
     } finally {
         isPlaylistPdfGenerationInProgress = false;
     }
