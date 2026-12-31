@@ -926,6 +926,7 @@ async function importExistingPlaylistIntoLive() {
 
 function renderLivePlaylistFullscreenContent(song = currentFilteredSongs[currentFullscreenIndex]) {
     if (!song) return;
+    const hasLyrics = Boolean(song.lyrics && song.lyrics.length > 5);
     const modal = document.getElementById('fullScreenModal');
     const title = document.getElementById('fullScreenTitle');
     const counter = document.getElementById('pageCounter');
@@ -942,20 +943,28 @@ function renderLivePlaylistFullscreenContent(song = currentFilteredSongs[current
         typeof toggleMetronomePlay === 'function') {
         toggleMetronomePlay();
     }
-    if (modal) modal.classList.remove('lyrics-mode');
+    if (modal) modal.classList.toggle('lyrics-mode', hasLyrics);
     if (title) title.textContent = song.title || 'រូបភាព';
     if (counter) counter.textContent = `${currentFullscreenIndex + 1} / ${currentFilteredSongs.length}`;
-    if (image) {
-        image.style.display = 'block';
-        image.src = safeImageUrl(song.imageUrl) || 'https://via.placeholder.com/300x400?text=No+Image';
-        image.alt = song.title || 'រូបភាពបទចម្រៀង';
+    if (hasLyrics) {
+        if (image) image.style.display = 'none';
+        if (lyrics) {
+            lyrics.style.display = 'block';
+            renderLyricsToHTML(song.lyrics);
+        }
+    } else {
+        if (image) {
+            image.style.display = 'block';
+            image.src = safeImageUrl(song.imageUrl) || 'https://via.placeholder.com/300x400?text=No+Image';
+            image.alt = song.title || 'រូបភាពបទចម្រៀង';
+        }
+        if (lyrics) lyrics.style.display = 'none';
     }
-    if (lyrics) lyrics.style.display = 'none';
     if (transpose) {
-        transpose.style.display = 'none';
+        transpose.style.display = hasLyrics ? 'flex' : 'none';
         transpose.classList.remove('show-tools');
     }
-    if (toolsButton) toolsButton.style.display = 'none';
+    if (toolsButton) toolsButton.style.display = hasLyrics ? 'flex' : 'none';
     if (autoScrollButton) autoScrollButton.style.display = 'none';
     if (autoScrollPanel) autoScrollPanel.style.display = 'none';
     if (metronomePanel) metronomePanel.style.display = 'none';

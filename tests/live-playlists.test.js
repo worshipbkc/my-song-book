@@ -404,11 +404,15 @@ test('fullscreen image-only updates preload the new cover without rebuilding vie
     assert.equal(contentRefreshCount, 0);
 });
 
-test('Live fullscreen displays cover images only and stops the metronome', () => {
+test('Live fullscreen displays lyrics or cover images and stops the metronome', () => {
     const classes = new Set(['lyrics-mode']);
     const modal = {
         classList: {
-            remove(name) { classes.delete(name); }
+            remove(name) { classes.delete(name); },
+            toggle(name, enabled) {
+                if (enabled) classes.add(name);
+                else classes.delete(name);
+            }
         }
     };
     const image = { style: {}, src: '', alt: '' };
@@ -435,6 +439,7 @@ test('Live fullscreen displays cover images only and stops the metronome', () =>
     };
     let metronomeStopped = false;
     let zoomReset = false;
+    const renderedLyrics = [];
     const context = vm.createContext({
         currentFilteredSongs: [{ id: 'song-a' }, { id: 'song-b' }],
         currentFullscreenIndex: 1,
@@ -442,6 +447,7 @@ test('Live fullscreen displays cover images only and stops the metronome', () =>
         isMetronomePlaying: true,
         toggleMetronomePlay: () => { metronomeStopped = true; },
         safeImageUrl: value => value || '',
+        renderLyricsToHTML: value => renderedLyrics.push(value),
         resetZoomState: () => { zoomReset = true; },
         document: { getElementById: id => elements[id] || null },
         songFixture: {
@@ -454,17 +460,26 @@ test('Live fullscreen displays cover images only and stops the metronome', () =>
 
     vm.runInContext('renderLivePlaylistFullscreenContent(songFixture)', context);
 
-    assert.equal(classes.has('lyrics-mode'), false);
-    assert.equal(image.style.display, 'block');
-    assert.equal(image.src, 'https://example.test/song-b.jpg');
-    assert.equal(lyrics.style.display, 'none');
-    assert.equal(transpose.style.display, 'none');
-    assert.equal(toolsButton.style.display, 'none');
+    assert.equal(classes.has('lyrics-mode'), true);
+    assert.equal(image.style.display, 'none');
+    assert.equal(lyrics.style.display, 'block');
+    assert.equal(transpose.style.display, 'flex');
+    assert.equal(toolsButton.style.display, 'flex');
     assert.equal(autoScrollButton.style.display, 'none');
     assert.equal(autoScrollPanel.style.display, 'none');
     assert.equal(metronomePanel.style.display, 'none');
     assert.equal(metronomeStopped, true);
     assert.equal(zoomReset, true);
+    assert.deepEqual(renderedLyrics, ['Some lyrics that Live must not show']);
+
+    vm.runInContext('renderLivePlaylistFullscreenContent({ title: "Image Song", imageUrl: "https://example.test/cover.jpg" })', context);
+
+    assert.equal(classes.has('lyrics-mode'), false);
+    assert.equal(image.style.display, 'block');
+    assert.equal(image.src, 'https://example.test/cover.jpg');
+    assert.equal(lyrics.style.display, 'none');
+    assert.equal(transpose.style.display, 'none');
+    assert.equal(toolsButton.style.display, 'none');
 });
 
 test('Live ignores image edits for songs outside the active room or current selection', () => {

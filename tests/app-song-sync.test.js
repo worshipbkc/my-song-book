@@ -17,7 +17,7 @@ function extractFunction(name) {
     return source.slice(start, end + 2);
 }
 
-test('fullscreen content routes Live viewers to the image-only renderer', () => {
+test('fullscreen content routes Live viewers to the lyrics and image renderer', () => {
     const song = { id: 'song-current', title: 'Song' };
     let renderedSong = null;
     const context = vm.createContext({
