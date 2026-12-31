@@ -64,16 +64,22 @@ test('Khmer title text is placed before English and numeric text', () => {
     assert.deepEqual(Array.from(parts), ['ចម្រៀងសរសើរ', 'Christmas 20/12/2026']);
 });
 
-test('PDF pages show the church name in the header and the playlist name in the footer', () => {
+test('PDF headers place the church and app title on opposite sides without the app label', () => {
     const drawnText = [];
+    const headerBackgrounds = [];
     context.pdfDrawingContext = {
-        fillRect() {},
+        fillRect(x, y, width, height) {
+            headerBackgrounds.push({ color: this.fillStyle, x, y, width, height });
+        },
         beginPath() {},
         moveTo() {},
         lineTo() {},
         stroke() {},
+        measureText(text) {
+            return { width: Array.from(String(text)).length * 10 };
+        },
         fillText(text, x, y) {
-            drawnText.push({ text, x, y, align: this.textAlign });
+            drawnText.push({ text, x, y, align: this.textAlign, color: this.fillStyle });
         }
     };
 
@@ -90,9 +96,74 @@ test('PDF pages show the church name in the header and the playlist name in the 
         );
     `, context);
 
-    assert.equal(drawnText[0].text, '🎶 ក្រុមជំនុំរស្មីវិជ្ជាថ្មី 🎶');
-    assert.equal(drawnText[0].align, 'center');
-    assert.match(drawnText[1].text, /^📅 Playlist:/);
-    assert.equal(drawnText[2].text, '27-12-26');
-    assert.equal(drawnText[2].align, 'left');
+    assert.equal(drawnText[0].text, '🎶 ក្រុមជំនុំរស្មីវិជ្ជាថ្មី');
+    assert.equal(drawnText[0].align, 'left');
+    assert.equal(drawnText[0].color, '#64748b');
+    assert.equal(drawnText[1].text, 'ចម្រៀងសរសើរដំកើងព្រះ');
+    assert.equal(drawnText[1].align, 'right');
+    assert.equal(drawnText[1].color, '#64748b');
+    assert.doesNotMatch(drawnText[1].text, /Playlist|App/);
+    assert.equal(headerBackgrounds[0].color, '#f1f5f9');
+    assert.ok(headerBackgrounds[0].width < 1080);
+    assert.ok(headerBackgrounds[0].x > 0);
+    assert.ok(headerBackgrounds[0].x + headerBackgrounds[0].width < 1080);
+    assert.equal(
+        headerBackgrounds[0].x + headerBackgrounds[0].width / 2,
+        540
+    );
+    assert.equal(drawnText[2].text, '📅 Playlist: 27-12-26  |  App ចម្រៀងសរសើរដំកើងព្រះ');
+    assert.equal(drawnText[3].text, '27-12-26');
+    assert.equal(drawnText[3].align, 'left');
+});
+
+test('PDF cover and contents pages omit the song-page header', () => {
+    const headerCalls = [];
+    const drawnText = [];
+    const canvasContext = {
+        fillRect() {},
+        createLinearGradient() {
+            return { addColorStop() {} };
+        },
+        save() {},
+        beginPath() {},
+        arc() {},
+        clip() {},
+        stroke() {},
+        moveTo() {},
+        lineTo() {},
+        ellipse() {},
+        fill() {},
+        closePath() {},
+        restore() {},
+        measureText(text) {
+            return { width: Array.from(String(text)).length * 10 };
+        },
+        fillText(text, x, y) {
+            drawnText.push({ text, x, y });
+        }
+    };
+    const originalCreateElement = context.document.createElement;
+    const originalHeader = context.drawPlaylistShareHeader;
+    context.document.createElement = () => ({
+        width: 0,
+        height: 0,
+        getContext: () => canvasContext,
+        toDataURL: () => 'data:image/jpeg;base64,'
+    });
+    context.drawPlaylistShareHeader = (...args) => headerCalls.push(args);
+
+    try {
+        vm.runInContext(`
+            const pageSize = getPlaylistPdfPageSize('musician');
+            createPlaylistPdfCoverPage('27-12-26', 1, 'musician', pageSize, 3);
+            createPlaylistPdfContentsPage('27-12-26', [], 0, 1, pageSize, 'musician', 2, 3);
+        `, context);
+    } finally {
+        context.document.createElement = originalCreateElement;
+        context.drawPlaylistShareHeader = originalHeader;
+    }
+
+    assert.equal(headerCalls.length, 0);
+    assert.ok(drawnText.some(item => item.text === 'មាតិកាបទចម្រៀង'));
+    assert.ok(drawnText.some(item => item.text === '27-12-26'));
 });

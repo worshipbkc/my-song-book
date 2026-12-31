@@ -501,19 +501,35 @@ function drawPlaylistShareHeader(ctx, width, height, mode, playlistName, forPdf 
     const padding = Math.max(12, height * 0.3);
     const baseline = height * 0.68;
 
-    ctx.fillStyle = colors.surface;
-    ctx.fillRect(0, 0, width, height);
-    ctx.font = `bold ${height * 0.45}px "Kantumruy Pro", sans-serif`;
-
     if (forPdf) {
+        const churchName = '🎶 ក្រុមជំនុំរស្មីវិជ្ជាថ្មី';
+        const appTitle = 'ចម្រៀងសរសើរដំកើងព្រះ';
+        const gap = Math.max(12, height * 0.36);
+        const maxTextWidth = Math.max(1, width - 24 - padding * 2 - gap);
+        const baseFontSize = height * 0.45;
+        ctx.font = `bold ${baseFontSize}px "Kantumruy Pro", sans-serif`;
+        const measuredTextWidth = ctx.measureText(churchName).width + ctx.measureText(appTitle).width;
+        const fontScale = Math.min(1, maxTextWidth / Math.max(measuredTextWidth, 1));
+        ctx.font = `bold ${baseFontSize * fontScale}px "Kantumruy Pro", sans-serif`;
+
+        const churchWidth = ctx.measureText(churchName).width;
+        const appWidth = ctx.measureText(appTitle).width;
+        const headerWidth = Math.min(width - 24, churchWidth + appWidth + gap + padding * 2);
+        const headerX = (width - headerWidth) / 2;
+        const sideTextWidth = Math.max(0, headerWidth - padding * 2 - gap);
+
+        ctx.fillStyle = colors.surface;
+        ctx.fillRect(headerX, 0, headerWidth, height);
         ctx.fillStyle = colors.muted;
         ctx.textAlign = 'left';
-        ctx.fillText('🎶 ក្រុមជំនុំរស្មីវិជ្ជាថ្មី', padding, baseline, width * 0.6);
-        ctx.fillStyle = colors.muted;
+        ctx.fillText(churchName, headerX + padding, baseline, Math.min(churchWidth, sideTextWidth));
         ctx.textAlign = 'right';
-        ctx.fillText('ចម្រៀងសរសើរដំកើងព្រះ', width - padding, baseline, width * 0.36);
+        ctx.fillText(appTitle, headerX + headerWidth - padding, baseline, Math.min(appWidth, sideTextWidth));
     } else {
+        ctx.fillStyle = colors.surface;
+        ctx.fillRect(0, 0, width, height);
         ctx.fillStyle = colors.muted;
+        ctx.font = `bold ${height * 0.45}px "Kantumruy Pro", sans-serif`;
         ctx.textAlign = 'center';
         ctx.fillText(headerText, width / 2, baseline, width - 24);
     }
@@ -625,7 +641,6 @@ function createPlaylistPdfCoverPage(playlistName, songCount, mode, pageSize, tot
     accent.addColorStop(1, mode === 'dark' ? '#818cf8' : '#7c3aed');
     ctx.fillStyle = accent;
     ctx.fillRect(0, 0, width, 18);
-    drawPlaylistShareHeader(ctx, width, 56, mode, playlistName, true);
 
     const artX = width * 0.82;
     const artY = height * 0.27;
@@ -690,6 +705,10 @@ function createPlaylistPdfCoverPage(playlistName, songCount, mode, pageSize, tot
     ctx.restore();
 
     ctx.textAlign = 'center';
+    ctx.fillStyle = colors.primary;
+    ctx.font = 'bold 36px "Kantumruy Pro", sans-serif';
+    ctx.fillText('🎶 ក្រុមជំនុំរស្មីវិជ្ជាថ្មី 🎶', width / 2, height * 0.25, width - 120);
+
     ctx.fillStyle = colors.muted;
     ctx.font = '24px "Kantumruy Pro", sans-serif';
     ctx.fillText('បញ្ជីចម្រៀងថ្វាយបង្គំ', width / 2, height * 0.34, width - 120);
@@ -747,16 +766,15 @@ function createPlaylistPdfContentsPage(playlistName, entries, pageIndex, pageCou
     ctx.fillStyle = colors.background;
     ctx.fillRect(0, 0, width, height);
 
-    drawPlaylistShareHeader(ctx, width, 56, mode, playlistName, true);
     ctx.fillStyle = colors.primary;
     ctx.font = 'bold 42px "Kantumruy Pro", sans-serif';
-    ctx.fillText('មាតិកាបទចម្រៀង', 56, 126, width - 112);
+    ctx.fillText('មាតិកាបទចម្រៀង', 56, 92, width - 112);
 
     ctx.strokeStyle = colors.divider;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(56, 164);
-    ctx.lineTo(width - 56, 164);
+    ctx.moveTo(56, 130);
+    ctx.lineTo(width - 56, 130);
     ctx.stroke();
 
     pageEntries.forEach((entry, index) => {
