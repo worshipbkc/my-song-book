@@ -5834,6 +5834,29 @@ body.no-scroll.modern-notif-open {
     }
 }
 
+@media (max-width: 600px) {
+    .modern-notif-chat-input.has-song-mention {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 38px;
+        column-gap: 5px;
+        row-gap: 0;
+        border-radius: 18px;
+    }
+
+    .modern-notif-chat-input.has-song-mention .modern-notif-mention-tools {
+        grid-column: 1 / -1;
+    }
+
+    .modern-notif-chat-input.has-song-mention textarea {
+        grid-column: 1;
+        width: 100%;
+    }
+
+    .modern-notif-chat-input.has-song-mention .modern-notif-submit {
+        grid-column: 2;
+    }
+}
+
 .modern-notif-screen.keyboard-open .modern-notif-content {
     padding-bottom: 8px;
 }

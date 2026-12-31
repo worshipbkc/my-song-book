@@ -1355,6 +1355,7 @@ function setModernSongMention(song, keepPickerOpen = false) {
     const selection = document.getElementById('modSongMentionSelection');
     const title = document.getElementById('modSongMentionTitle');
     const statusFields = document.getElementById('modSongMentionStatus');
+    const chatInput = document.getElementById('modAdminMsgChatInput');
 
     if (results) {
         results.hidden = true;
@@ -1363,6 +1364,7 @@ function setModernSongMention(song, keepPickerOpen = false) {
     if (search) search.value = '';
     if (selection) selection.hidden = !pendingModernSongMention;
     if (statusFields) statusFields.hidden = !pendingModernSongMention;
+    if (chatInput) chatInput.classList.toggle('has-song-mention', Boolean(pendingModernSongMention));
     if (title && pendingModernSongMention) title.textContent = pendingModernSongMention.title;
     if (panel) panel.hidden = !pendingModernSongMention || !keepPickerOpen;
     if (toggle) toggle.setAttribute('aria-expanded', String(Boolean(pendingModernSongMention && keepPickerOpen)));
@@ -1494,17 +1496,7 @@ function cancelModernMessageEdit() {
     const submitIcon = document.getElementById('modAdminMsgSubmitIcon');
     if (submitIcon) submitIcon.className = 'fa-solid fa-paper-plane';
     if (cancelButton) cancelButton.hidden = true;
-    pendingModernSongMention = null;
-    const mentionPanel = document.getElementById('modSongMentionPanel');
-    const mentionSelection = document.getElementById('modSongMentionSelection');
-    const mentionToggle = document.getElementById('modSongMentionToggle');
-    const mentionStatus = document.getElementById('modSongMentionStatus');
-    const songStatus = document.getElementById('modSongStatusSelect');
-    if (mentionPanel) mentionPanel.hidden = true;
-    if (mentionSelection) mentionSelection.hidden = true;
-    if (mentionToggle) mentionToggle.setAttribute('aria-expanded', 'false');
-    if (mentionStatus) mentionStatus.hidden = true;
-    if (songStatus) songStatus.value = 'updated';
+    setModernSongMention(null);
     updateModernNotifCharacterCount();
 }
 

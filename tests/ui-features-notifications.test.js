@@ -475,6 +475,51 @@ test('notification composer grows to its limit as text is entered', () => {
     assert.equal(counter.textContent, '19/1000');
 });
 
+test('selecting a song expands the mobile composer and removing it restores the default layout', () => {
+    const classes = new Set();
+    const chatInput = {
+        classList: {
+            toggle(name, enabled) {
+                if (enabled) classes.add(name);
+                else classes.delete(name);
+            }
+        }
+    };
+    const elements = {
+        modAdminMsgChatInput: chatInput,
+        modSongMentionPanel: { hidden: false },
+        modSongMentionToggle: { setAttribute() {} },
+        modSongMentionSearch: { value: 'song' },
+        modSongMentionResults: { hidden: false, innerHTML: 'results' },
+        modSongMentionSelection: { hidden: true },
+        modSongMentionTitle: { textContent: '' },
+        modSongMentionStatus: { hidden: true },
+        modSongStatusSelect: { value: 'pending' }
+    };
+    const actionContext = vm.createContext({
+        document: {
+            addEventListener() {},
+            getElementById(id) {
+                return elements[id] || null;
+            }
+        },
+        window: {},
+        console
+    });
+    vm.runInContext(source, actionContext);
+
+    vm.runInContext('setModernSongMention({ id: "song-1", title: "New song" });', actionContext);
+    assert.equal(classes.has('has-song-mention'), true);
+    assert.equal(elements.modSongMentionSelection.hidden, false);
+
+    vm.runInContext('setModernSongMention(null);', actionContext);
+    assert.equal(classes.has('has-song-mention'), false);
+    assert.equal(elements.modSongMentionSelection.hidden, true);
+    assert.equal(elements.modSongStatusSelect.value, 'updated');
+    assert.match(styleSource, /\.modern-notif-chat-input\.has-song-mention\s*\{[^}]*display:\s*grid;/);
+    assert.match(styleSource, /\.modern-notif-chat-input\.has-song-mention\s+\.modern-notif-mention-tools\s*\{[^}]*grid-column:\s*1\s*\/\s*-1;/);
+});
+
 test('deleting a notification requires confirmation before removing it', async () => {
     const calls = [];
     let confirmAction;
