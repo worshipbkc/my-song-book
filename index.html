@@ -919,6 +919,26 @@
         </div>
     </div>
 </div>
+<div class="modal" id="sharePlaylistPdfReadyModal">
+    <div class="modal-content" style="max-width: 450px;">
+        <div class="modal-drag-handle"></div>
+        <h3 style="font-size: 1.1rem; margin-bottom: 8px; text-align: center;">📄 PDF រួចរាល់</h3>
+        <p style="font-size: 0.9rem; color: var(--text-muted); text-align: center; margin-bottom: 16px;">
+            សូមជ្រើសរើស Share ឬទាញយកឯកសារ។
+        </p>
+        <div class="share-format-btns">
+            <button type="button" onclick="shareReadyPlaylistPdf()" style="padding: 12px; border-radius: 12px; border: 1px solid var(--primary); font-weight: 600; background: var(--primary); color: white; font-size: 0.95rem; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                <i class="fa-solid fa-share-nodes"></i> Share PDF
+            </button>
+            <button type="button" onclick="downloadReadyPlaylistPdf()" style="padding: 12px; border-radius: 12px; border: 1px solid var(--border); font-weight: 600; background: var(--bg); color: var(--text); font-size: 0.95rem; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                <i class="fa-solid fa-download"></i> ទាញយក PDF
+            </button>
+        </div>
+        <div style="text-align: center; margin-top: 16px;">
+            <button type="button" onclick="closeReadyPlaylistPdfModal()" style="background: transparent; color: var(--danger); padding: 8px 16px; border: none; font-size: 0.9rem; font-weight: 600; cursor: pointer;">បិទ</button>
+        </div>
+    </div>
+</div>
 <!-- Custom Confirm Dialog ជំនួសឱ្យ confirm() របស់ Browser -->
 <div class="modal custom-confirm-modal" id="customConfirmModal" style="z-index: 100001;">
     <!-- ប្រើ style ផ្ទាល់ដើម្បីឱ្យវានៅចំកណ្តាលទោះលើ Mobile ក៏ដោយ (ព្រោះវាជា Alert) -->

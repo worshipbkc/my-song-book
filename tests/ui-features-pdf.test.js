@@ -157,3 +157,56 @@ test('PDF cover and contents pages omit the song-page header', () => {
     assert.ok(drawnText.some(item => item.text === 'មាតិកាបទចម្រៀង'));
     assert.ok(drawnText.some(item => item.text === '27-12-26'));
 });
+
+test('ready PDF sharing invokes the native share API from its own action', async () => {
+    const calls = [];
+    const messages = [];
+    const file = { name: 'playlist.pdf' };
+    context.testPdf = {
+        blob: {},
+        file,
+        playlistName: 'Playlist',
+        notice: ''
+    };
+    vm.runInContext('pendingPlaylistPdf = testPdf', context);
+    context.navigator = {
+        canShare: ({ files }) => files[0] === file,
+        share: options => {
+            calls.push(options);
+            return Promise.resolve();
+        }
+    };
+    context.closeModal = modalId => calls.push({ closed: modalId });
+    context.showToast = (...args) => messages.push(args);
+
+    const sharePromise = context.shareReadyPlaylistPdf();
+    assert.equal(calls[0].files[0], file);
+    await sharePromise;
+
+    assert.equal(calls[1].closed, 'sharePlaylistPdfReadyModal');
+    assert.equal(vm.runInContext('pendingPlaylistPdf', context), null);
+    assert.equal(messages[0][1], 'success');
+});
+
+test('failed native sharing keeps the PDF ready for download', async () => {
+    const messages = [];
+    const file = { name: 'playlist.pdf' };
+    context.testPdf = {
+        blob: {},
+        file,
+        playlistName: 'Playlist',
+        notice: ''
+    };
+    vm.runInContext('pendingPlaylistPdf = testPdf', context);
+    context.navigator = {
+        canShare: () => true,
+        share: () => Promise.reject(new Error('Share failed'))
+    };
+    context.showToast = (...args) => messages.push(args);
+    context.console = { error() {} };
+
+    await context.shareReadyPlaylistPdf();
+
+    assert.equal(vm.runInContext('pendingPlaylistPdf.file', context), file);
+    assert.equal(messages[0][1], 'warning');
+});

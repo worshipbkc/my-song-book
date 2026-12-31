@@ -1,6 +1,7 @@
 // --- ផ្នែក Share និង Export PDF/Image ---
 let pendingSharePlaylistName = "";
 let currentShareMode = "musician"; 
+let pendingPlaylistPdf = null;
 let modernNotifViewportListenersAttached = false;
 let modernNotifMessagesUnsubscribe = null;
 let modernNotifMessageSending = false;
@@ -133,6 +134,68 @@ function executeShare(type) {
     } else {
         sharePlaylistAsImages(pendingSharePlaylistName);
     }
+}
+
+async function shareReadyPlaylistPdf() {
+    if (!pendingPlaylistPdf) return;
+
+    const pdf = pendingPlaylistPdf;
+    if (!navigator.share || !navigator.canShare) {
+        showToast('Browser មិនគាំទ្រការ Share PDF ទេ សូមចុចទាញយក PDF', 'warning');
+        return;
+    }
+
+    try {
+        if (!navigator.canShare({ files: [pdf.file] })) {
+            showToast('Browser មិនគាំទ្រការ Share PDF ទេ សូមចុចទាញយក PDF', 'warning');
+            return;
+        }
+        await navigator.share({
+            title: `Playlist: ${pdf.playlistName}`,
+            text: `ចម្រៀងសម្រាប់: ${pdf.playlistName}`,
+            files: [pdf.file]
+        });
+        pendingPlaylistPdf = null;
+        closeModal('sharePlaylistPdfReadyModal');
+        showToast(
+            pdf.notice ? `បាន Share រួច។${pdf.notice}` : 'បាន Share Playlist ជា PDF រួចរាល់',
+            pdf.notice ? 'warning' : 'success'
+        );
+    } catch (err) {
+        if (err && err.name === 'AbortError') {
+            showToast('បានបោះបង់ការ Share។ អ្នកអាចសាកម្តងទៀត ឬទាញយក PDF។', 'info');
+            return;
+        }
+        console.error('Unable to share playlist PDF', err);
+        showToast('មិនអាច Share PDF បានទេ សូមចុចទាញយក PDF', 'warning');
+    }
+}
+
+function downloadReadyPlaylistPdf() {
+    if (!pendingPlaylistPdf) return;
+
+    const pdf = pendingPlaylistPdf;
+    try {
+        const url = URL.createObjectURL(pdf.blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = pdf.file.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        pendingPlaylistPdf = null;
+        closeModal('sharePlaylistPdfReadyModal');
+        showToast(`បានទាញយកជា PDF។${pdf.notice}`, pdf.notice ? 'warning' : 'success');
+    } catch (err) {
+        console.error('Unable to download playlist PDF', err);
+        showToast('មិនអាចទាញយក PDF បានទេ សូមសាកម្តងទៀត', 'error');
+    }
+}
+
+function closeReadyPlaylistPdfModal() {
+    pendingPlaylistPdf = null;
+    closeModal('sharePlaylistPdfReadyModal');
 }
 
 function wrapLyricLine(line, ctx, lyricFont, chordFont, maxWidth, hideChords) {
@@ -970,26 +1033,9 @@ async function sharePlaylistAsPDF(playlistName) {
         const notice = unchangedImageCount
             ? ` ${unchangedImageCount} បទប្រើរូបដើម ព្រោះគ្មានអត្ថបទសម្រាប់ប្តូរទម្រង់។`
             : '';
-        const canShareFile = navigator.canShare && navigator.canShare({ files: [pdfFile] });
-
-        if (canShareFile) {
-            await navigator.share({
-                title: `Playlist: ${playlistName}`,
-                text: `ចម្រៀងសម្រាប់: ${playlistName}`,
-                files: [pdfFile]
-            });
-            showToast(
-                unchangedImageCount ? `បាន Share រួច។${notice}` : 'បាន Share Playlist ជា PDF រួចរាល់',
-                unchangedImageCount ? 'warning' : 'success'
-            );
-        } else {
-            const url = URL.createObjectURL(pdfBlob);
-            const a = document.createElement('a');
-            a.href = url; a.download = `${safeName}.pdf`;
-            document.body.appendChild(a); a.click(); document.body.removeChild(a);
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-            showToast(`បានទាញយកជា PDF។${notice}`, unchangedImageCount ? 'warning' : 'success');
-        }
+        pendingPlaylistPdf = { blob: pdfBlob, file: pdfFile, playlistName, notice };
+        openModal('sharePlaylistPdfReadyModal');
+        showToast(`PDF រួចរាល់។ សូមជ្រើសរើស Share ឬ Download។${notice}`, unchangedImageCount ? 'warning' : 'success');
     } catch (err) {
         console.error(err);
         showToast('មានបញ្ហាក្នុងការបង្កើត PDF', 'error');
