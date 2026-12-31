@@ -498,14 +498,14 @@ function drawPlaylistShareHeader(ctx, width, height, mode, playlistName, forPdf 
 
     const colors = getPlaylistPdfColors(mode);
     const headerText = `📅 Playlist: ${playlistName}  |  App ចម្រៀងសរសើរដំកើងព្រះ`;
-    const padding = Math.max(12, height * 0.3);
+    const padding = forPdf ? Math.max(12, width * 0.05) : Math.max(12, height * 0.3);
     const baseline = height * 0.68;
 
     if (forPdf) {
         const churchName = '🎶 ក្រុមជំនុំរស្មីវិជ្ជាថ្មី';
         const appTitle = 'ចម្រៀងសរសើរដំកើងព្រះ';
         const gap = Math.max(12, height * 0.36);
-        const maxTextWidth = Math.max(1, width - 24 - padding * 2 - gap);
+        const maxTextWidth = Math.max(1, width - padding * 2 - gap);
         const baseFontSize = height * 0.45;
         ctx.font = `bold ${baseFontSize}px "Kantumruy Pro", sans-serif`;
         const measuredTextWidth = ctx.measureText(churchName).width + ctx.measureText(appTitle).width;
@@ -514,17 +514,14 @@ function drawPlaylistShareHeader(ctx, width, height, mode, playlistName, forPdf 
 
         const churchWidth = ctx.measureText(churchName).width;
         const appWidth = ctx.measureText(appTitle).width;
-        const headerWidth = Math.min(width - 24, churchWidth + appWidth + gap + padding * 2);
-        const headerX = (width - headerWidth) / 2;
-        const sideTextWidth = Math.max(0, headerWidth - padding * 2 - gap);
 
         ctx.fillStyle = colors.surface;
-        ctx.fillRect(headerX, 0, headerWidth, height);
+        ctx.fillRect(0, 0, width, height);
         ctx.fillStyle = colors.muted;
         ctx.textAlign = 'left';
-        ctx.fillText(churchName, headerX + padding, baseline, Math.min(churchWidth, sideTextWidth));
+        ctx.fillText(churchName, padding, baseline, churchWidth);
         ctx.textAlign = 'right';
-        ctx.fillText(appTitle, headerX + headerWidth - padding, baseline, Math.min(appWidth, sideTextWidth));
+        ctx.fillText(appTitle, width - padding, baseline, appWidth);
     } else {
         ctx.fillStyle = colors.surface;
         ctx.fillRect(0, 0, width, height);
