@@ -224,11 +224,12 @@ test('PDF preflight counts lyric pages without rendering them', async () => {
     }
 });
 
-test('PDF sharing completes through page counting, rendering, and download', async () => {
+test('PDF sharing supports downloads and delayed native sharing', async () => {
     const originals = {
         createElement: context.document.createElement,
         body: context.document.body,
         fonts: context.document.fonts,
+        console: context.console,
         jspdf: context.window.jspdf,
         setTimeout: context.window.setTimeout,
         navigator: context.navigator,
@@ -238,13 +239,19 @@ test('PDF sharing completes through page counting, rendering, and download', asy
         image: context.Image,
         safeImageUrl: context.safeImageUrl,
         showToast: context.showToast,
+        showCustomConfirm: context.showCustomConfirm,
         currentFilterType: context.currentFilterType,
         playlists: context.playlists,
         songsList: context.songsList
     };
     let addedImages = 0;
     let downloadedFile = false;
+    let downloadCount = 0;
+    let shareConfirmation;
+    const sharedFiles = [];
     const toastMessages = [];
+    const imageQualities = [];
+    const canvasSizes = [];
     const canvasContext = {
         fillRect() {},
         createLinearGradient() {
@@ -280,8 +287,8 @@ test('PDF sharing completes through page counting, rendering, and download', asy
     }
     class FakeImage {
         constructor() {
-            this.width = 1080;
-            this.height = 1527;
+            this.width = 5000;
+            this.height = 7000;
         }
         set src(value) {
             this._src = value;
@@ -295,17 +302,23 @@ test('PDF sharing completes through page counting, rendering, and download', asy
                 width: 0,
                 height: 0,
                 getContext: () => canvasContext,
-                toDataURL: () => 'data:image/jpeg;base64,'
+                toDataURL(format, quality) {
+                    canvasSizes.push([this.width, this.height]);
+                    imageQualities.push(quality);
+                    return 'data:image/jpeg;base64,';
+                }
             };
         }
         return {
             click() {
                 downloadedFile = true;
+                downloadCount++;
             }
         };
     };
     context.document.body = { appendChild() {}, removeChild() {} };
     context.document.fonts = { ready: Promise.resolve() };
+    context.console = { error() {} };
     context.window.jspdf = { jsPDF: FakePdf };
     context.window.setTimeout = (callback, delay) => {
         if (delay === 0) queueMicrotask(callback);
@@ -331,15 +344,56 @@ test('PDF sharing completes through page counting, rendering, and download', asy
         title: 'Test song',
         artist: 'Test artist',
         songKey: 'C',
-        lyrics: 'សរសើរព្រះ'
+        imageUrl: 'data:image/png;base64,AAAA'
     }];
 
     try {
         await vm.runInContext("sharePlaylistAsPDF('27-12-26')", context);
+        assert.equal(addedImages, 3);
+        assert.equal(downloadedFile, true);
+        assert.ok(toastMessages.some(message => message.includes('បានទាញយកជា PDF')));
+
+        context.navigator = {
+            canShare: () => true,
+            userActivation: { isActive: false },
+            share: data => {
+                sharedFiles.push(data.files[0]);
+                return Promise.resolve();
+            }
+        };
+        context.showCustomConfirm = (title, message, onConfirm) => {
+            shareConfirmation = { title, message, onConfirm };
+        };
+        await vm.runInContext("sharePlaylistAsPDF('27-12-26')", context);
+
+        assert.equal(sharedFiles.length, 0);
+        assert.equal(shareConfirmation.title, 'PDF រួចរាល់');
+        assert.match(shareConfirmation.message, /ចុចយល់ព្រម/);
+        shareConfirmation.onConfirm();
+        assert.equal(sharedFiles.length, 1);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.ok(toastMessages.some(message => message.includes('បាន Share Playlist ជា PDF')));
+
+        context.navigator.share = () => Promise.reject(new Error('Share failed'));
+        await vm.runInContext("sharePlaylistAsPDF('27-12-26')", context);
+        shareConfirmation.onConfirm();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.equal(downloadCount, 2);
+
+        context.navigator.share = () => Promise.reject(Object.assign(new Error('Share cancelled'), {
+            name: 'AbortError'
+        }));
+        await vm.runInContext("sharePlaylistAsPDF('27-12-26')", context);
+        const toastCountBeforeCancel = toastMessages.length;
+        shareConfirmation.onConfirm();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.equal(downloadCount, 2);
+        assert.equal(toastMessages.length, toastCountBeforeCancel);
     } finally {
         context.document.createElement = originals.createElement;
         context.document.body = originals.body;
         context.document.fonts = originals.fonts;
+        context.console = originals.console;
         context.window.jspdf = originals.jspdf;
         context.window.setTimeout = originals.setTimeout;
         context.navigator = originals.navigator;
@@ -349,13 +403,15 @@ test('PDF sharing completes through page counting, rendering, and download', asy
         context.Image = originals.image;
         context.safeImageUrl = originals.safeImageUrl;
         context.showToast = originals.showToast;
+        context.showCustomConfirm = originals.showCustomConfirm;
         context.currentFilterType = originals.currentFilterType;
         context.playlists = originals.playlists;
         context.songsList = originals.songsList;
     }
 
-    assert.equal(addedImages, 3);
+    assert.equal(addedImages, 12);
     assert.equal(downloadedFile, true);
-    assert.ok(toastMessages.some(message => message.includes('បានទាញយកជា PDF')));
     assert.equal(vm.runInContext('isPlaylistPdfGenerationInProgress', context), false);
+    assert.ok(canvasSizes.some(([width, height]) => width === 1080 && height < 1527));
+    assert.ok(imageQualities.includes(0.8));
 });

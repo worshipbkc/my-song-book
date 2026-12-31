@@ -1058,24 +1058,50 @@ async function sharePlaylistAsPDF(playlistName) {
             ? ` ${unchangedImageCount} បទប្រើរូបដើម ព្រោះគ្មានអត្ថបទសម្រាប់ប្តូរទម្រង់។`
             : '';
         const canShareFile = navigator.canShare && navigator.canShare({ files: [pdfFile] });
-
-        if (canShareFile) {
-            await navigator.share({
-                title: `Playlist: ${playlistName}`,
-                text: `ចម្រៀងសម្រាប់: ${playlistName}`,
-                files: [pdfFile]
-            });
-            showToast(
-                unchangedImageCount ? `បាន Share រួច។${notice}` : 'បាន Share Playlist ជា PDF រួចរាល់',
-                unchangedImageCount ? 'warning' : 'success'
-            );
-        } else {
+        const shareData = {
+            title: `Playlist: ${playlistName}`,
+            text: `ចម្រៀងសម្រាប់: ${playlistName}`,
+            files: [pdfFile]
+        };
+        const downloadPdf = () => {
             const url = URL.createObjectURL(pdfBlob);
             const a = document.createElement('a');
-            a.href = url; a.download = `${safeName}.pdf`;
-            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            a.href = url;
+            a.download = `${safeName}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
             showToast(`បានទាញយកជា PDF។${notice}`, unchangedImageCount ? 'warning' : 'success');
+        };
+        const sharePdf = async () => {
+            try {
+                await navigator.share(shareData);
+                showToast(
+                    unchangedImageCount ? `បាន Share រួច។${notice}` : 'បាន Share Playlist ជា PDF រួចរាល់',
+                    unchangedImageCount ? 'warning' : 'success'
+                );
+            } catch (error) {
+                if (error && error.name === 'AbortError') return;
+                console.error('Unable to share playlist PDF:', error);
+                downloadPdf();
+            }
+        };
+
+        if (canShareFile) {
+            if (navigator.userActivation && navigator.userActivation.isActive) {
+                await sharePdf();
+            } else if (typeof showCustomConfirm === 'function') {
+                showCustomConfirm(
+                    'PDF រួចរាល់',
+                    'ចុចយល់ព្រម ដើម្បីបើកកម្មវិធីចែករំលែក PDF',
+                    () => { void sharePdf(); }
+                );
+            } else {
+                downloadPdf();
+            }
+        } else {
+            downloadPdf();
         }
     } catch (err) {
         console.error('Unable to create or share playlist PDF:', err);
