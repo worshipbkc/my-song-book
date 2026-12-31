@@ -117,9 +117,17 @@ const keysFlat  = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "
 async function syncPlaylistsToCloud() {
     if (currentUser) {
         try {
-            await db.collection("users").doc(currentUser.uid).set({ playlists: playlists }, { merge: true });
-        } catch (err) { console.error("Cloud Sync Error", err); }
+            await db.collection("users").doc(currentUser.uid).set(
+                { playlists: playlists },
+                { mergeFields: ['playlists'] }
+            );
+            return true;
+        } catch (err) {
+            console.error("Cloud Sync Error", err);
+            return false;
+        }
     }
+    return true;
 }
 
 async function requestWakeLock() {
@@ -2253,12 +2261,22 @@ function deletePlaylist(event, pName) {
     showCustomConfirm(
         'លុប Playlist', 
         `តើអ្នកពិតជាចង់លុប Playlist "${pName}" មែនទេ? ទិន្នន័យនេះមិនអាចទាញមកវិញបានទេ។`, 
-        () => {
+        async () => {
+            const deletedPlaylist = playlists[pName];
             delete playlists[pName]; 
-            writeStoredJson('user_playlists', playlists);
-            syncPlaylistsToCloud();
-            renderPlaylistsView(); 
-            showToast('លុប Playlist រួចរាល់', 'success', 'delete'); 
+            if (!writeStoredJson('user_playlists', playlists)) {
+                playlists[pName] = deletedPlaylist;
+                renderPlaylistsView();
+                return;
+            }
+            renderPlaylistsView();
+            showToast('លុប Playlist រួចរាល់', 'success', 'delete');
+
+            const shouldSyncCloud = Boolean(currentUser);
+            const synced = await syncPlaylistsToCloud();
+            if (shouldSyncCloud && !synced) {
+                showToast('បានលុបនៅលើឧបករណ៍ ប៉ុន្តែមិនអាចរក្សាទុកការលុបទៅ Cloud បានទេ', 'warning');
+            }
         }
     );
 }

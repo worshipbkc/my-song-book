@@ -10,7 +10,11 @@ const source = fs.readFileSync(
 ).replace(/\r\n/g, '\n');
 
 function extractFunction(name) {
-    const start = source.indexOf(`function ${name}(`);
+    const ordinaryStart = source.indexOf(`function ${name}(`);
+    const asyncStart = source.indexOf(`async function ${name}(`);
+    const start = asyncStart !== -1 && (ordinaryStart === -1 || asyncStart < ordinaryStart)
+        ? asyncStart
+        : ordinaryStart;
     assert.notEqual(start, -1, `Could not find ${name}`);
     const end = source.indexOf('\n}\n', start);
     assert.notEqual(end, -1, `Could not find the end of ${name}`);
@@ -97,4 +101,66 @@ test('song image edits sync one IndexedDB record and target only that Live image
     assert.equal(indexedDBChanges[0].song.id, 'song-current');
     assert.deepEqual(Array.from(liveRefresh[0]), []);
     assert.deepEqual(Array.from(liveRefresh[1]), ['song-current']);
+});
+
+test('playlist cloud sync replaces the map so deleted playlist keys are removed', async () => {
+    let write = null;
+    const context = vm.createContext({
+        currentUser: { uid: 'user-1' },
+        playlists: { Remaining: ['song-1'] },
+        db: {
+            collection: name => {
+                assert.equal(name, 'users');
+                return {
+                    doc: userId => {
+                        assert.equal(userId, 'user-1');
+                        return {
+                            set: async (data, options) => {
+                                write = { data, options };
+                            }
+                        };
+                    }
+                };
+            }
+        },
+        console
+    });
+    vm.runInContext(extractFunction('syncPlaylistsToCloud'), context);
+
+    const synced = await vm.runInContext('syncPlaylistsToCloud()', context);
+
+    assert.equal(synced, true);
+    assert.deepEqual(Object.keys(write.data.playlists), ['Remaining']);
+    assert.deepEqual(Array.from(write.options.mergeFields), ['playlists']);
+});
+
+test('playlist deletion reports when its cloud sync fails', async () => {
+    let confirmAction = null;
+    const messages = [];
+    const context = vm.createContext({
+        currentUser: { uid: 'user-1' },
+        playlists: { Old: ['song-1'], Remaining: ['song-2'] },
+        showCustomConfirm(title, message, callback) {
+            confirmAction = callback;
+        },
+        writeStoredJson(key, value) {
+            assert.equal(key, 'user_playlists');
+            assert.equal(Object.hasOwn(value, 'Old'), false);
+            return true;
+        },
+        syncPlaylistsToCloud: async () => false,
+        renderPlaylistsView() {},
+        showToast(...args) {
+            messages.push(args);
+        }
+    });
+    vm.runInContext(extractFunction('deletePlaylist'), context);
+
+    vm.runInContext('deletePlaylist({ stopPropagation() {} }, "Old")', context);
+    await confirmAction();
+
+    assert.equal(context.playlists.Old, undefined);
+    assert.equal(messages[0][1], 'success');
+    assert.equal(messages[1][1], 'warning');
+    assert.match(messages[1][0], /Cloud/);
 });
